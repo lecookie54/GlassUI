@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "2.2.0",
+    Version = "2.3.0",
     Windows = {},
 }
 
@@ -71,8 +71,8 @@ local LucideIcons = {
     ["navigation"]     = "rbxassetid://10734906744",
     ["package"]        = "rbxassetid://10734909540",
     ["palette"]        = "rbxassetid://10734910430",
-    ["pin"]            = "rbxassetid://10734922324",
-    ["pin-off"]        = "rbxassetid://10734922180",
+    ["pin"]            = "rbxassetid://120978111007514",
+    ["pin-off"]        = "rbxassetid://127696372451750",
     ["play"]           = "rbxassetid://10734923549",
     ["power"]          = "rbxassetid://10734930466",
     ["refresh-cw"]     = "rbxassetid://10734933222",
@@ -677,7 +677,7 @@ function GlassUI:CreateWindow(options)
         Name = "OverlayLayer",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        ZIndex = 100,
+        ZIndex = 200,
         Parent = ScreenGui,
     })
 
@@ -687,11 +687,13 @@ function GlassUI:CreateWindow(options)
         BackgroundTransparency = 1,
         Text = "",
         Visible = false,
-        ZIndex = 100,
+        ZIndex = 200,
         Parent = OverlayLayer,
     })
 
+    Window._activeDropdownAnchor = nil
     local function closeActiveDropdown()
+        Window._activeDropdownAnchor = nil
         if Window._activeDropdownClose then
             local fn = Window._activeDropdownClose
             Window._activeDropdownClose = nil
@@ -738,45 +740,29 @@ function GlassUI:CreateWindow(options)
         elseif opts.Color then dotColor = opts.Color end
 
         local keyCapW = (keyText and #keyText > 0) and math.max(22, #keyText * 7 + 12) or 0
-        local estW = math.max(120, math.floor(#text * 7.5) + 54 + (keyCapW > 0 and (keyCapW + 26) or 0))
 
-        local wrap = create("Frame", {
-            Name = "ToastWrap",
-            Size = UDim2.fromOffset(estW, 40),
-            BackgroundTransparency = 1,
-            Parent = NotifyHolder,
-        })
-
+        -- Direct child of right-aligned NotifyHolder: pure AutomaticSize.X -> exact tight fit around content
         local toast = create("Frame", {
             Name = "Toast",
-            Position = UDim2.fromOffset(56, 0),
-            Size = UDim2.fromOffset(estW, 40),
-            BackgroundColor3 = Theme.WindowMid,
+            AnchorPoint = Vector2.new(1, 1),
+            Size = UDim2.fromOffset(0, 38),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundColor3 = Color3.fromRGB(15, 23, 42),
             BackgroundTransparency = 1,
             ZIndex = 121,
-            Parent = wrap,
+            Parent = NotifyHolder,
         })
         addCorner(toast, 10)
         local toastStroke = addStroke(toast, Theme.WindowBorderTop, 1, 1)
-        local toastShadow = addDropShadow(toast, 1, 22, 120)
-
-        -- Inner auto-sized content container (NEVER contains DropShadow -> zero stretching bug)
-        local toastContent = create("Frame", {
-            Name = "Content",
-            Size = UDim2.fromOffset(0, 40),
-            AutomaticSize = Enum.AutomaticSize.X,
-            BackgroundTransparency = 1,
-            ZIndex = 122,
-            Parent = toast,
-        })
-        addPadding(toastContent, 0, 14, 0, 14)
+        local toastScale = create("UIScale", { Scale = 0.90, Parent = toast })
+        addPadding(toast, 0, 10, 0, 14)
 
         create("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 9),
-            Parent = toastContent,
+            Padding = UDim.new(0, 8),
+            Parent = toast,
         })
 
         local dotWrap = create("Frame", {
@@ -784,7 +770,7 @@ function GlassUI:CreateWindow(options)
             Size = UDim2.fromOffset(12, 12),
             BackgroundTransparency = 1,
             ZIndex = 122,
-            Parent = toastContent,
+            Parent = toast,
         })
         local dotHalo = create("ImageLabel", {
             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -820,14 +806,14 @@ function GlassUI:CreateWindow(options)
             TextSize = 13,
             TextTransparency = 1,
             ZIndex = 122,
-            Parent = toastContent,
+            Parent = toast,
         })
 
         local sepLabel, capFrame, capText, capStroke
         if keyText and #keyText > 0 then
             sepLabel = create("TextLabel", {
                 LayoutOrder = 3,
-                Size = UDim2.fromOffset(8, 20),
+                Size = UDim2.fromOffset(6, 20),
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontBold,
                 Text = "·",
@@ -835,7 +821,7 @@ function GlassUI:CreateWindow(options)
                 TextSize = 14,
                 TextTransparency = 1,
                 ZIndex = 122,
-                Parent = toastContent,
+                Parent = toast,
             })
 
             capFrame = create("Frame", {
@@ -844,7 +830,7 @@ function GlassUI:CreateWindow(options)
                 BackgroundColor3 = Theme.SurfaceBg,
                 BackgroundTransparency = 1,
                 ZIndex = 122,
-                Parent = toastContent,
+                Parent = toast,
             })
             addCorner(capFrame, 5)
             capStroke = addStroke(capFrame, Theme.Border, 1, 1)
@@ -862,45 +848,35 @@ function GlassUI:CreateWindow(options)
             })
         end
 
-        local function syncToastWidth()
-            local w = math.max(90, math.ceil(toastContent.AbsoluteSize.X))
-            if w > 0 then
-                wrap.Size = UDim2.fromOffset(w, 40)
-                toast.Size = UDim2.fromOffset(w, 40)
-            end
-        end
-        toastContent:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncToastWidth)
-        task.defer(syncToastWidth)
-
-        tween(toast, 0.26, { Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 0.16 }, Enum.EasingStyle.Quint)
-        tween(toastStroke, 0.24, { Transparency = 0.78 })
-        tween(toastShadow, 0.24, { ImageTransparency = 0.48 })
-        tween(dotHalo, 0.24, { ImageTransparency = 0.42 })
-        tween(dotCore, 0.22, { BackgroundTransparency = 0 })
-        tween(msgLabel, 0.22, { TextTransparency = 0 })
-        if sepLabel then tween(sepLabel, 0.22, { TextTransparency = 0 }) end
+        tween(toastScale, 0.24, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        tween(toast, 0.22, { BackgroundTransparency = 0.10 })
+        tween(toastStroke, 0.22, { Transparency = 0.72 })
+        tween(dotHalo, 0.22, { ImageTransparency = 0.42 })
+        tween(dotCore, 0.20, { BackgroundTransparency = 0 })
+        tween(msgLabel, 0.20, { TextTransparency = 0 })
+        if sepLabel then tween(sepLabel, 0.20, { TextTransparency = 0 }) end
         if capFrame then
-            tween(capFrame, 0.22, { BackgroundTransparency = 0.92 })
-            tween(capStroke, 0.22, { Transparency = 0.80 })
-            tween(capText, 0.22, { TextTransparency = 0 })
+            tween(capFrame, 0.20, { BackgroundTransparency = 0.91 })
+            tween(capStroke, 0.20, { Transparency = 0.78 })
+            tween(capText, 0.20, { TextTransparency = 0 })
         end
 
         task.delay(duration, function()
-            if not wrap or not wrap.Parent then return end
-            tween(toast, 0.24, { Position = UDim2.fromOffset(56, 0), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-            tween(toastStroke, 0.20, { Transparency = 1 })
-            tween(toastShadow, 0.20, { ImageTransparency = 1 })
-            tween(dotHalo, 0.20, { ImageTransparency = 1 })
-            tween(dotCore, 0.20, { BackgroundTransparency = 1 })
-            tween(msgLabel, 0.20, { TextTransparency = 1 })
-            if sepLabel then tween(sepLabel, 0.20, { TextTransparency = 1 }) end
+            if not toast or not toast.Parent then return end
+            tween(toastScale, 0.20, { Scale = 0.92 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            tween(toast, 0.20, { BackgroundTransparency = 1 })
+            tween(toastStroke, 0.18, { Transparency = 1 })
+            tween(dotHalo, 0.18, { ImageTransparency = 1 })
+            tween(dotCore, 0.18, { BackgroundTransparency = 1 })
+            tween(msgLabel, 0.18, { TextTransparency = 1 })
+            if sepLabel then tween(sepLabel, 0.18, { TextTransparency = 1 }) end
             if capFrame then
-                tween(capFrame, 0.20, { BackgroundTransparency = 1 })
-                tween(capStroke, 0.20, { Transparency = 1 })
-                tween(capText, 0.20, { TextTransparency = 1 })
+                tween(capFrame, 0.18, { BackgroundTransparency = 1 })
+                tween(capStroke, 0.18, { Transparency = 1 })
+                tween(capText, 0.18, { TextTransparency = 1 })
             end
-            task.wait(0.26)
-            if wrap and wrap.Parent then wrap:Destroy() end
+            task.wait(0.22)
+            if toast and toast.Parent then toast:Destroy() end
         end)
     end
 
@@ -932,7 +908,7 @@ function GlassUI:CreateWindow(options)
     addGlassRim(MainFrame, 0.72, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.15)
 
     -- Smoked midnight-blue slate gradient with lighter bottom translucency so blur shines evenly
-    create("UIGradient", {
+    local MainBgGradient = create("UIGradient", {
         Rotation = 90,
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Theme.WindowTop),
@@ -999,7 +975,28 @@ function GlassUI:CreateWindow(options)
         Scale = 0.96,
         Parent = RootWrapper,
     })
+    Window._targetScale = 1
     tween(UIScale, 0.28, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+    function Window:SetScale(newScale)
+        local s = math.clamp(tonumber(newScale) or 1, 0.7, 1.3)
+        Window._targetScale = s
+        if Window.Visible then
+            tween(UIScale, 0.14, { Scale = s })
+        end
+    end
+
+    function Window:SetOpacity(opacityPct)
+        local op = tonumber(opacityPct) or 78
+        if op > 1 then op = op / 100 end
+        op = math.clamp(op, 0.40, 0.98)
+        local baseTrans = 1 - op
+        MainBgGradient.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, baseTrans),
+            NumberSequenceKeypoint.new(0.55, math.min(0.92, baseTrans + 0.05)),
+            NumberSequenceKeypoint.new(1, math.min(0.92, baseTrans + 0.10)),
+        })
+    end
 
     ----------------------------------------------------------------------------
     -- Compact Top Header Bar (48px)
@@ -1135,17 +1132,22 @@ function GlassUI:CreateWindow(options)
         Parent = Header,
     })
 
-    -- Overlay Dropdown Menu
+    -- Overlay Dropdown Menu (deep dark #0F172A backing so nothing bleeds through)
     local function openOverlayMenu(anchorObj, items, selectedLookup, onPick, multi, widthOverride, onClosed)
+        if Window._activeDropdownAnchor == anchorObj then
+            closeActiveDropdown()
+            return false
+        end
         closeActiveDropdown()
+        Window._activeDropdownAnchor = anchorObj
 
         local absPos = anchorObj.AbsolutePosition
         local absSize = anchorObj.AbsoluteSize
         local overlayPos = OverlayLayer.AbsolutePosition
         local vpSize = OverlayLayer.AbsoluteSize
-        local menuWidth = math.max(widthOverride or absSize.X, 136)
+        local menuWidth = math.max(widthOverride or absSize.X, 140)
         local maxVisible = math.min(#items, 6)
-        local itemH = 28
+        local itemH = 29
         local listH = maxVisible * (itemH + 2) + 12
 
         local relX = absPos.X - overlayPos.X
@@ -1163,22 +1165,22 @@ function GlassUI:CreateWindow(options)
             Position = UDim2.fromOffset(posX, posY - 5),
             Size = UDim2.fromOffset(menuWidth, listH),
             BackgroundTransparency = 1,
-            ZIndex = 104,
+            ZIndex = 204,
             Parent = OverlayLayer,
         })
-        addDropShadow(menuWrap, 0.45, 26, 104)
+        addDropShadow(menuWrap, 0.28, 32, 204)
 
         local menu = create("Frame", {
             Name = "DropdownMenu",
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Theme.WindowMid,
-            BackgroundTransparency = 0.06,
+            BackgroundColor3 = Color3.fromRGB(13, 20, 35), -- Rich deep #0D1423
+            BackgroundTransparency = 0.05,
             ClipsDescendants = true,
-            ZIndex = 105,
+            ZIndex = 205,
             Parent = menuWrap,
         })
         addCorner(menu, 10)
-        addGlassRim(menu, 0.74, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+        addGlassRim(menu, 0.68, 0.80, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
 
         local scroll = create("ScrollingFrame", {
             Size = UDim2.fromScale(1, 1),
@@ -1187,7 +1189,7 @@ function GlassUI:CreateWindow(options)
             ScrollBarThickness = 3,
             ScrollBarImageColor3 = Theme.Accent,
             CanvasSize = UDim2.fromOffset(0, #items * (itemH + 2) + 12),
-            ZIndex = 106,
+            ZIndex = 206,
             Parent = menu,
         })
         addPadding(scroll, 6, 6, 6, 6)
@@ -1201,8 +1203,8 @@ function GlassUI:CreateWindow(options)
         local function refreshChecks()
             for _, r in ipairs(rowRefs) do
                 local active = selectedLookup(r.value)
-                r.label.TextColor3 = active and Theme.TextPrimary or Theme.TextSecondary
-                r.bg.BackgroundTransparency = active and 0.84 or 1
+                r.label.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Theme.TextSecondary
+                r.bg.BackgroundTransparency = active and 0.80 or 1
                 r.check.Visible = active
             end
         end
@@ -1215,7 +1217,7 @@ function GlassUI:CreateWindow(options)
                 BackgroundTransparency = 1,
                 AutoButtonColor = false,
                 Text = "",
-                ZIndex = 107,
+                ZIndex = 207,
                 Parent = scroll,
             })
             addCorner(row, 6)
@@ -1230,11 +1232,11 @@ function GlassUI:CreateWindow(options)
                 TextSize = 13,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                ZIndex = 108,
+                ZIndex = 208,
                 Parent = row,
             })
 
-            local checkIcon = createIcon("check", 13, Theme.AccentBright, row, 108)
+            local checkIcon = createIcon("check", 13, Theme.AccentBright, row, 208)
             checkIcon.AnchorPoint = Vector2.new(1, 0.5)
             checkIcon.Position = UDim2.new(1, -8, 0.5, 0)
             checkIcon.Visible = false
@@ -1243,7 +1245,7 @@ function GlassUI:CreateWindow(options)
 
             connect(row.MouseEnter, function()
                 if not selectedLookup(optVal) then
-                    tween(row, 0.10, { BackgroundTransparency = 0.92 })
+                    tween(row, 0.10, { BackgroundTransparency = 0.90 })
                 end
             end)
             connect(row.MouseLeave, function()
@@ -1264,6 +1266,7 @@ function GlassUI:CreateWindow(options)
             if menuWrap and menuWrap.Parent then menuWrap:Destroy() end
             if onClosed then onClosed() end
         end
+        return true
     end
 
     -- Config Save / Load API
@@ -1351,8 +1354,7 @@ function GlassUI:CreateWindow(options)
         connect(ProfileBtn.MouseEnter, function() tween(ProfileBtn, 0.12, { BackgroundTransparency = 0.92 }) end)
         connect(ProfileBtn.MouseLeave, function() tween(ProfileBtn, 0.12, { BackgroundTransparency = 1 }) end)
         connect(ProfileBtn.MouseButton1Click, function()
-            tween(profChevron, 0.16, { Rotation = 180 })
-            openOverlayMenu(
+            local opened = openOverlayMenu(
                 ProfilePill,
                 Window.Profiles,
                 function(v) return v == Window.CurrentProfile end,
@@ -1364,6 +1366,9 @@ function GlassUI:CreateWindow(options)
                 140,
                 function() tween(profChevron, 0.16, { Rotation = 0 }) end
             )
+            if opened then
+                tween(profChevron, 0.16, { Rotation = 180 })
+            end
         end)
 
         -- Crisp 1px vertical separator inside pill
@@ -1578,7 +1583,7 @@ function GlassUI:CreateWindow(options)
         return btn, setIcoColor
     end
 
-    makeChromeBtn("pin", 14, 3, 45, function(setIcoColor, ico)
+    makeChromeBtn("pin", 15, 3, 45, function(setIcoColor, ico)
         Window.Pinned = not Window.Pinned
         ico.Image = resolveIconAsset(Window.Pinned and "pin-off" or "pin")
         setIcoColor(Window.Pinned and Theme.AccentBright or Theme.KeycapText, true)
@@ -2063,10 +2068,12 @@ function GlassUI:CreateWindow(options)
         BlurCtrl:SetActive(state and not Window.Minimized)
         if state then
             RootWrapper.Visible = true
-            UIScale.Scale = 0.96
-            tween(UIScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Quint)
+            local targetS = Window._targetScale or 1
+            UIScale.Scale = targetS * 0.96
+            tween(UIScale, 0.22, { Scale = targetS }, Enum.EasingStyle.Quint)
         else
-            tween(UIScale, 0.14, { Scale = 0.96 }, Enum.EasingStyle.Quad)
+            local targetS = Window._targetScale or 1
+            tween(UIScale, 0.14, { Scale = targetS * 0.96 }, Enum.EasingStyle.Quad)
             task.delay(0.14, function()
                 if not Window.Visible and RootWrapper then
                     RootWrapper.Visible = false
@@ -2935,8 +2942,17 @@ function GlassUI:CreateWindow(options)
                 })
                 create("UISizeConstraint", { MaxSize = Vector2.new(116, 20), Parent = valLbl })
 
-                local chev = createIcon("chevron-down", 12, Theme.TextMuted, trigger, 6)
-                chev.LayoutOrder = 2
+                -- Fixed 12x12 wrapper so chevron rotates cleanly around center inside UIListLayout
+                local chevWrap = create("Frame", {
+                    LayoutOrder = 2,
+                    Size = UDim2.fromOffset(12, 12),
+                    BackgroundTransparency = 1,
+                    ZIndex = 6,
+                    Parent = trigger,
+                })
+                local chev = createIcon("chevron-down", 12, Theme.TextMuted, chevWrap, 6)
+                chev.AnchorPoint = Vector2.new(0.5, 0.5)
+                chev.Position = UDim2.fromScale(0.5, 0.5)
 
                 connect(trigger.MouseEnter, function()
                     tween(trigger, 0.12, { BackgroundTransparency = Theme.SurfaceHoverTransparency })
@@ -2990,8 +3006,7 @@ function GlassUI:CreateWindow(options)
                 function DropdownHandle:Deserialize(v) DropdownHandle:Set(v) end
 
                 connect(trigger.MouseButton1Click, function()
-                    tween(chev, 0.16, { Rotation = 180 })
-                    openOverlayMenu(
+                    local opened = openOverlayMenu(
                         trigger,
                         items,
                         function(optVal)
@@ -3008,9 +3023,12 @@ function GlassUI:CreateWindow(options)
                             end
                         end,
                         multi,
-                        math.max(trigger.AbsoluteSize.X + 24, 140),
+                        math.max(trigger.AbsoluteSize.X + 24, 144),
                         function() tween(chev, 0.16, { Rotation = 0 }) end
                     )
+                    if opened then
+                        tween(chev, 0.16, { Rotation = 180 })
+                    end
                 end)
 
                 Window.Flags[flag] = selected
@@ -3020,7 +3038,7 @@ function GlassUI:CreateWindow(options)
             end
 
             --------------------------------------------------------------------
-            -- Component 4: Button
+            -- Component 4: Button (Separate TextLabel so UIGradient never tints text)
             --------------------------------------------------------------------
             function Section:AddButton(opts)
                 opts = opts or {}
@@ -3032,12 +3050,9 @@ function GlassUI:CreateWindow(options)
                     LayoutOrder = #Section.Items + 1,
                     Size = UDim2.new(1, 0, 0, 30),
                     BackgroundColor3 = accentStyle and Color3.fromRGB(255, 255, 255) or Theme.SurfaceBg,
-                    BackgroundTransparency = accentStyle and 0.10 or Theme.SurfaceTransparency,
+                    BackgroundTransparency = accentStyle and 0.06 or Theme.SurfaceTransparency,
                     AutoButtonColor = false,
-                    FontFace = Theme.FontSemiBold,
-                    Text = name,
-                    TextColor3 = Theme.TextPrimary,
-                    TextSize = 13,
+                    Text = "",
                     ZIndex = 6,
                     Parent = CardContent,
                 })
@@ -3047,16 +3062,28 @@ function GlassUI:CreateWindow(options)
                         Color = ColorSequence.new(Theme.AccentDeep, Theme.Accent),
                         Parent = btn,
                     })
-                    addStroke(btn, Theme.AccentBright, 0.45, 1)
+                    addStroke(btn, Theme.AccentBright, 0.42, 1)
                 else
                     addGlassRim(btn, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
                 end
 
+                local btnLabel = create("TextLabel", {
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = name,
+                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    TextTransparency = 0,
+                    TextSize = 13,
+                    ZIndex = 8,
+                    Parent = btn,
+                })
+
                 connect(btn.MouseEnter, function()
-                    tween(btn, 0.12, { BackgroundTransparency = accentStyle and 0.02 or Theme.SurfaceHoverTransparency })
+                    tween(btn, 0.12, { BackgroundTransparency = accentStyle and 0 or Theme.SurfaceHoverTransparency })
                 end)
                 connect(btn.MouseLeave, function()
-                    tween(btn, 0.12, { BackgroundTransparency = accentStyle and 0.10 or Theme.SurfaceTransparency })
+                    tween(btn, 0.12, { BackgroundTransparency = accentStyle and 0.06 or Theme.SurfaceTransparency })
                 end)
                 connect(btn.MouseButton1Click, function()
                     safeCallback(opts.Callback)
@@ -3064,7 +3091,7 @@ function GlassUI:CreateWindow(options)
 
                 registerRow(name, btn)
                 return {
-                    SetText = function(_, t) btn.Text = tostring(t) end,
+                    SetText = function(_, t) btnLabel.Text = tostring(t) end,
                     Instance = btn,
                 }
             end
