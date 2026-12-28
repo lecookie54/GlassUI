@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "2.3.0",
+    Version = "2.3.1",
     Windows = {},
 }
 
@@ -419,7 +419,7 @@ local function resolveIconAsset(iconInput)
     if type(iconInput) ~= "string" or #iconInput == 0 then
         return LucideIcons["layers"]
     end
-    if iconInput:find("rbxassetid://") or iconInput:find("rbxasset://") then
+    if iconInput:find("rbxassetid://") or iconInput:find("rbxasset://") or iconInput:find("rbxthumb://") then
         return iconInput
     end
     if iconInput:match("^%d+$") then
@@ -755,7 +755,7 @@ function GlassUI:CreateWindow(options)
         addCorner(toast, 10)
         local toastStroke = addStroke(toast, Theme.WindowBorderTop, 1, 1)
         local toastScale = create("UIScale", { Scale = 0.90, Parent = toast })
-        addPadding(toast, 0, 10, 0, 14)
+        addPadding(toast, 0, 12, 0, 14)
 
         create("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
@@ -1059,7 +1059,7 @@ function GlassUI:CreateWindow(options)
         Parent = LogoBox,
     })
 
-    local defaultLogoAsset = "rbxassetid://92819816460079"
+    local defaultLogoAsset = "rbxthumb://type=Asset&id=92819816460079&w=150&h=150"
     local resolvedLogoImg = (options.LogoImage == false) and nil or (options.LogoImage or defaultLogoAsset)
 
     local LogoImg = create("ImageLabel", {
