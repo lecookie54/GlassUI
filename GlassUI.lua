@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "2.3.1",
+    Version = "2.4.0",
     Windows = {},
 }
 
@@ -155,7 +155,7 @@ local function makeFont(weight, fallbackEnum)
 end
 
 local Fonts = {
-    Regular  = makeFont(Enum.FontWeight.Regular, Enum.Font.Gotham),
+    Regular  = makeFont(Enum.FontWeight.Medium, Enum.Font.GothamMedium),
     Medium   = makeFont(Enum.FontWeight.Medium, Enum.Font.GothamMedium),
     SemiBold = makeFont(Enum.FontWeight.SemiBold, Enum.Font.GothamSemibold),
     Bold     = makeFont(Enum.FontWeight.Bold, Enum.Font.GothamBold),
@@ -187,10 +187,12 @@ local DefaultTheme = {
     WindowBorderBottom = Color3.fromRGB(148, 163, 184),
     DividerTransparency = 0.87,
 
-    -- High-contrast readable text hierarchy
-    TextPrimary   = Color3.fromRGB(241, 245, 249), -- #F1F5F9
-    TextSecondary = Color3.fromRGB(226, 232, 240), -- #E2E8F0 (readable sidebar & labels)
-    TextSection   = Color3.fromRGB(184, 198, 218), -- #B8C6DA (bright crisp card titles)
+    -- High-contrast crisp text hierarchy matching reference
+    TextTitle     = Color3.fromRGB(255, 255, 255), -- #FFFFFF (Script Hub, Welcome back)
+    TextPrimary   = Color3.fromRGB(241, 245, 249), -- #F1F5F9 (option labels, active items, buttons)
+    TextValue     = Color3.fromRGB(248, 250, 252), -- #F8FAFC (slider numeric values)
+    TextSecondary = Color3.fromRGB(203, 213, 225), -- #CBD5E1 (inactive sidebar links)
+    TextSection   = Color3.fromRGB(148, 163, 184), -- #94A3B8 (card uppercase headers)
     TextMuted     = Color3.fromRGB(148, 163, 184), -- #94A3B8 (placeholders, footer)
     KeycapText    = Color3.fromRGB(203, 213, 225), -- #CBD5E1
 
@@ -710,7 +712,7 @@ function GlassUI:CreateWindow(options)
     local NotifyHolder = create("Frame", {
         Name = "Notifications",
         AnchorPoint = Vector2.new(1, 1),
-        Position = UDim2.new(1, -22, 1, -22),
+        Position = UDim2.new(1, -18, 1, -18),
         Size = UDim2.fromOffset(360, 420),
         BackgroundTransparency = 1,
         ZIndex = 120,
@@ -733,42 +735,44 @@ function GlassUI:CreateWindow(options)
         local keyText = opts.Keybind and (typeof(opts.Keybind) == "EnumItem" and keyCodeToLabel(opts.Keybind) or tostring(opts.Keybind)) or nil
         local kind = (opts.Type or "info"):lower()
 
-        local dotColor = Theme.Accent
+        local dotColor = Color3.fromRGB(56, 165, 255) -- Electric azure glow dot
         if kind == "success" then dotColor = Theme.Success
         elseif kind == "warning" then dotColor = Theme.Warning
         elseif kind == "error" or kind == "danger" then dotColor = Theme.Danger
         elseif opts.Color then dotColor = opts.Color end
 
-        local keyCapW = (keyText and #keyText > 0) and math.max(22, #keyText * 7 + 12) or 0
+        local keyCapW = (keyText and #keyText > 0) and (#keyText == 1 and 20 or math.max(22, #keyText * 6 + 10)) or 0
 
-        -- Direct child of right-aligned NotifyHolder: pure AutomaticSize.X -> exact tight fit around content
+        -- Compact frosted charcoal pill (#1C2128, 36px height, 10px radius) matching reference 1:1
         local toast = create("Frame", {
             Name = "Toast",
             AnchorPoint = Vector2.new(1, 1),
-            Size = UDim2.fromOffset(0, 38),
+            Size = UDim2.fromOffset(0, 36),
             AutomaticSize = Enum.AutomaticSize.X,
-            BackgroundColor3 = Color3.fromRGB(15, 23, 42),
+            BackgroundColor3 = Color3.fromRGB(28, 33, 40), -- #1C2128
             BackgroundTransparency = 1,
             ZIndex = 121,
             Parent = NotifyHolder,
         })
         addCorner(toast, 10)
-        local toastStroke = addStroke(toast, Theme.WindowBorderTop, 1, 1)
-        local toastScale = create("UIScale", { Scale = 0.90, Parent = toast })
-        addPadding(toast, 0, 12, 0, 14)
+        local toastStroke = addStroke(toast, Color3.fromRGB(255, 255, 255), 1, 1)
+        local toastScale = create("UIScale", { Scale = 0.92, Parent = toast })
+        addPadding(toast, 0, 10, 0, 14)
 
         create("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 8),
+            Padding = UDim.new(0, 9),
             Parent = toast,
         })
 
+        -- Clean glowing blue dot (8x8 core + soft 20x20 radial halo, zero dark box)
         local dotWrap = create("Frame", {
             LayoutOrder = 1,
-            Size = UDim2.fromOffset(12, 12),
+            Size = UDim2.fromOffset(10, 10),
             BackgroundTransparency = 1,
+            BorderSizePixel = 0,
             ZIndex = 122,
             Parent = toast,
         })
@@ -777,6 +781,7 @@ function GlassUI:CreateWindow(options)
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromOffset(20, 20),
             BackgroundTransparency = 1,
+            BorderSizePixel = 0,
             Image = ASSETS.RadialGlow,
             ImageColor3 = dotColor,
             ImageTransparency = 1,
@@ -786,13 +791,14 @@ function GlassUI:CreateWindow(options)
         local dotCore = create("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(7, 7),
+            Size = UDim2.fromOffset(8, 8),
             BackgroundColor3 = dotColor,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ZIndex = 123,
             Parent = dotWrap,
         })
+        create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = dotCore })
         addCorner(dotCore, 99)
 
         local msgLabel = create("TextLabel", {
@@ -800,7 +806,7 @@ function GlassUI:CreateWindow(options)
             Size = UDim2.fromOffset(0, 20),
             AutomaticSize = Enum.AutomaticSize.X,
             BackgroundTransparency = 1,
-            FontFace = Theme.FontMedium,
+            FontFace = Theme.FontSemiBold,
             Text = text,
             TextColor3 = Theme.TextPrimary,
             TextSize = 13,
@@ -813,12 +819,12 @@ function GlassUI:CreateWindow(options)
         if keyText and #keyText > 0 then
             sepLabel = create("TextLabel", {
                 LayoutOrder = 3,
-                Size = UDim2.fromOffset(6, 20),
+                Size = UDim2.fromOffset(5, 20),
                 BackgroundTransparency = 1,
-                FontFace = Theme.FontBold,
+                FontFace = Theme.FontSemiBold,
                 Text = "·",
                 TextColor3 = Theme.TextMuted,
-                TextSize = 14,
+                TextSize = 13,
                 TextTransparency = 1,
                 ZIndex = 122,
                 Parent = toast,
@@ -826,14 +832,14 @@ function GlassUI:CreateWindow(options)
 
             capFrame = create("Frame", {
                 LayoutOrder = 4,
-                Size = UDim2.fromOffset(keyCapW, 21),
-                BackgroundColor3 = Theme.SurfaceBg,
+                Size = UDim2.fromOffset(keyCapW, 20),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BackgroundTransparency = 1,
                 ZIndex = 122,
                 Parent = toast,
             })
             addCorner(capFrame, 5)
-            capStroke = addStroke(capFrame, Theme.Border, 1, 1)
+            capStroke = addStroke(capFrame, Color3.fromRGB(255, 255, 255), 1, 1)
 
             capText = create("TextLabel", {
                 Size = UDim2.fromScale(1, 1),
@@ -848,17 +854,17 @@ function GlassUI:CreateWindow(options)
             })
         end
 
-        tween(toastScale, 0.24, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-        tween(toast, 0.22, { BackgroundTransparency = 0.10 })
-        tween(toastStroke, 0.22, { Transparency = 0.72 })
-        tween(dotHalo, 0.22, { ImageTransparency = 0.42 })
-        tween(dotCore, 0.20, { BackgroundTransparency = 0 })
-        tween(msgLabel, 0.20, { TextTransparency = 0 })
-        if sepLabel then tween(sepLabel, 0.20, { TextTransparency = 0 }) end
+        tween(toastScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        tween(toast, 0.20, { BackgroundTransparency = 0.20 })
+        tween(toastStroke, 0.20, { Transparency = 0.86 })
+        tween(dotHalo, 0.20, { ImageTransparency = 0.65 })
+        tween(dotCore, 0.18, { BackgroundTransparency = 0 })
+        tween(msgLabel, 0.18, { TextTransparency = 0 })
+        if sepLabel then tween(sepLabel, 0.18, { TextTransparency = 0 }) end
         if capFrame then
-            tween(capFrame, 0.20, { BackgroundTransparency = 0.91 })
-            tween(capStroke, 0.20, { Transparency = 0.78 })
-            tween(capText, 0.20, { TextTransparency = 0 })
+            tween(capFrame, 0.18, { BackgroundTransparency = 0.89 })
+            tween(capStroke, 0.18, { Transparency = 0.78 })
+            tween(capText, 0.18, { TextTransparency = 0 })
         end
 
         task.delay(duration, function()
@@ -1112,7 +1118,7 @@ function GlassUI:CreateWindow(options)
         BackgroundTransparency = 1,
         FontFace = Theme.FontBold,
         Text = titleText,
-        TextColor3 = Theme.TextPrimary,
+        TextColor3 = Theme.TextTitle,
         TextSize = 17,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1337,7 +1343,7 @@ function GlassUI:CreateWindow(options)
             Position = UDim2.fromOffset(11, 0),
             Size = UDim2.new(1, -28, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = Theme.FontMedium,
+            FontFace = Theme.FontSemiBold,
             Text = Window.CurrentProfile,
             TextColor3 = Theme.TextPrimary,
             TextSize = 13,
@@ -1519,7 +1525,7 @@ function GlassUI:CreateWindow(options)
             Position = UDim2.fromOffset(30, 0),
             Size = UDim2.new(1, -36, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = Theme.FontMedium,
+            FontFace = Theme.FontSemiBold,
             Text = "Stop all",
             TextColor3 = Theme.TextPrimary,
             TextSize = 13,
@@ -1836,9 +1842,9 @@ function GlassUI:CreateWindow(options)
         Position = UDim2.fromOffset(20, 11),
         Size = UDim2.new(1, -40, 0, 26),
         BackgroundTransparency = 1,
-        FontFace = Theme.FontSemiBold,
+        FontFace = Theme.FontBold,
         Text = options.Greeting or ("Welcome back, " .. displayName),
-        TextColor3 = Theme.TextPrimary,
+        TextColor3 = Theme.TextTitle,
         TextSize = 21,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2215,7 +2221,7 @@ function GlassUI:CreateWindow(options)
             Position = UDim2.fromOffset(40, 0),
             Size = UDim2.new(1, -46, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = Theme.FontMedium,
+            FontFace = Theme.FontSemiBold,
             Text = tabName,
             TextColor3 = Theme.TextSecondary,
             TextSize = 14,
@@ -2504,7 +2510,7 @@ function GlassUI:CreateWindow(options)
                     Size = UDim2.fromOffset(0, 20),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontMedium,
+                    FontFace = Theme.FontSemiBold,
                     Text = name,
                     TextColor3 = Theme.TextPrimary,
                     TextSize = 14,
@@ -2670,7 +2676,7 @@ function GlassUI:CreateWindow(options)
                 create("TextLabel", {
                     Size = UDim2.new(0, 100, 1, 0),
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontMedium,
+                    FontFace = Theme.FontSemiBold,
                     Text = name,
                     TextColor3 = Theme.TextPrimary,
                     TextSize = 14,
@@ -2710,7 +2716,7 @@ function GlassUI:CreateWindow(options)
                     BackgroundTransparency = 1,
                     FontFace = Theme.FontSemiBold,
                     Text = formatNumber(value, decimals) .. suffix,
-                    TextColor3 = Theme.TextPrimary,
+                    TextColor3 = Theme.TextValue,
                     TextSize = 13,
                     TextXAlignment = Enum.TextXAlignment.Right,
                     TextYAlignment = Enum.TextYAlignment.Center,
@@ -2888,7 +2894,7 @@ function GlassUI:CreateWindow(options)
                 create("TextLabel", {
                     Size = UDim2.new(1, -140, 1, 0),
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontMedium,
+                    FontFace = Theme.FontSemiBold,
                     Text = name,
                     TextColor3 = Theme.TextPrimary,
                     TextSize = 14,
@@ -2932,9 +2938,9 @@ function GlassUI:CreateWindow(options)
                     Size = UDim2.fromOffset(0, 20),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontMedium,
+                    FontFace = Theme.FontSemiBold,
                     Text = formatSelected(),
-                    TextColor3 = Theme.TextSecondary,
+                    TextColor3 = Theme.TextPrimary,
                     TextSize = 12,
                     TextTruncate = Enum.TextTruncate.AtEnd,
                     ZIndex = 6,
@@ -3117,7 +3123,7 @@ function GlassUI:CreateWindow(options)
                 create("TextLabel", {
                     Size = UDim2.new(1, -132, 1, 0),
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontMedium,
+                    FontFace = Theme.FontSemiBold,
                     Text = name,
                     TextColor3 = Theme.TextPrimary,
                     TextSize = 14,
@@ -3202,7 +3208,7 @@ function GlassUI:CreateWindow(options)
                 create("TextLabel", {
                     Size = UDim2.new(1, -66, 1, 0),
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontMedium,
+                    FontFace = Theme.FontSemiBold,
                     Text = name,
                     TextColor3 = Theme.TextPrimary,
                     TextSize = 14,
