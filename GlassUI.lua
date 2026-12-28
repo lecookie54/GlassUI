@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "2.1.0",
+    Version = "2.2.0",
     Windows = {},
 }
 
@@ -170,13 +170,13 @@ local DefaultTheme = {
     AccentDeep   = Color3.fromRGB(37, 99, 235),   -- #2563EB
 
     -- Deep smoked midnight-slate glass (#0F172A / #162032)
-    WindowTop          = Color3.fromRGB(22, 32, 50),  -- #162032
-    WindowMid          = Color3.fromRGB(16, 24, 40),  -- #101828
-    WindowBottom       = Color3.fromRGB(12, 19, 34),  -- #0C1322
-    WindowTransparency = 0.20,
+    WindowTop          = Color3.fromRGB(22, 33, 52),  -- #162134
+    WindowMid          = Color3.fromRGB(17, 26, 43),  -- #111A2B
+    WindowBottom       = Color3.fromRGB(14, 22, 38),  -- #0E1626
+    WindowTransparency = 0.22,
 
-    CardBg           = Color3.fromRGB(17, 26, 43),    -- Smoked dark slate glass
-    CardTransparency = 0.40,
+    CardBg           = Color3.fromRGB(22, 32, 52),    -- Floating frosted slate cards
+    CardTransparency = 0.46,
 
     SurfaceBg                = Color3.fromRGB(255, 255, 255),
     SurfaceTransparency      = 0.92, -- rgba(255,255,255,0.08)
@@ -579,7 +579,7 @@ function GlassUI:CreateWindow(options)
 
     local titleText       = options.Title or "Script Hub"
     local toggleKey       = normalizeKeyCode(options.ToggleKey) or Enum.KeyCode.Insert
-    local windowSize      = options.Size or UDim2.fromOffset(880, 560)
+    local windowSize      = options.Size or UDim2.fromOffset(880, 505)
     local configFolder    = options.ConfigFolder or "GlassUI_Configs"
     local defaultProfile  = options.DefaultProfile or "Default"
     local initialProfiles = options.Profiles or { defaultProfile }
@@ -737,10 +737,12 @@ function GlassUI:CreateWindow(options)
         elseif kind == "error" or kind == "danger" then dotColor = Theme.Danger
         elseif opts.Color then dotColor = opts.Color end
 
+        local keyCapW = (keyText and #keyText > 0) and math.max(22, #keyText * 7 + 12) or 0
+        local estW = math.max(120, math.floor(#text * 7.5) + 54 + (keyCapW > 0 and (keyCapW + 26) or 0))
+
         local wrap = create("Frame", {
             Name = "ToastWrap",
-            Size = UDim2.fromOffset(0, 40),
-            AutomaticSize = Enum.AutomaticSize.X,
+            Size = UDim2.fromOffset(estW, 40),
             BackgroundTransparency = 1,
             Parent = NotifyHolder,
         })
@@ -748,8 +750,7 @@ function GlassUI:CreateWindow(options)
         local toast = create("Frame", {
             Name = "Toast",
             Position = UDim2.fromOffset(56, 0),
-            Size = UDim2.fromOffset(0, 40),
-            AutomaticSize = Enum.AutomaticSize.X,
+            Size = UDim2.fromOffset(estW, 40),
             BackgroundColor3 = Theme.WindowMid,
             BackgroundTransparency = 1,
             ZIndex = 121,
@@ -757,15 +758,25 @@ function GlassUI:CreateWindow(options)
         })
         addCorner(toast, 10)
         local toastStroke = addStroke(toast, Theme.WindowBorderTop, 1, 1)
-        local toastShadow = addDropShadow(toast, 1, 26, 120)
-        addPadding(toast, 0, 14, 0, 14)
+        local toastShadow = addDropShadow(toast, 1, 22, 120)
+
+        -- Inner auto-sized content container (NEVER contains DropShadow -> zero stretching bug)
+        local toastContent = create("Frame", {
+            Name = "Content",
+            Size = UDim2.fromOffset(0, 40),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            ZIndex = 122,
+            Parent = toast,
+        })
+        addPadding(toastContent, 0, 14, 0, 14)
 
         create("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder,
             Padding = UDim.new(0, 9),
-            Parent = toast,
+            Parent = toastContent,
         })
 
         local dotWrap = create("Frame", {
@@ -773,7 +784,7 @@ function GlassUI:CreateWindow(options)
             Size = UDim2.fromOffset(12, 12),
             BackgroundTransparency = 1,
             ZIndex = 122,
-            Parent = toast,
+            Parent = toastContent,
         })
         local dotHalo = create("ImageLabel", {
             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -809,7 +820,7 @@ function GlassUI:CreateWindow(options)
             TextSize = 13,
             TextTransparency = 1,
             ZIndex = 122,
-            Parent = toast,
+            Parent = toastContent,
         })
 
         local sepLabel, capFrame, capText, capStroke
@@ -824,16 +835,16 @@ function GlassUI:CreateWindow(options)
                 TextSize = 14,
                 TextTransparency = 1,
                 ZIndex = 122,
-                Parent = toast,
+                Parent = toastContent,
             })
 
             capFrame = create("Frame", {
                 LayoutOrder = 4,
-                Size = UDim2.fromOffset(math.max(22, #keyText * 7 + 12), 21),
+                Size = UDim2.fromOffset(keyCapW, 21),
                 BackgroundColor3 = Theme.SurfaceBg,
                 BackgroundTransparency = 1,
                 ZIndex = 122,
-                Parent = toast,
+                Parent = toastContent,
             })
             addCorner(capFrame, 5)
             capStroke = addStroke(capFrame, Theme.Border, 1, 1)
@@ -850,6 +861,16 @@ function GlassUI:CreateWindow(options)
                 Parent = capFrame,
             })
         end
+
+        local function syncToastWidth()
+            local w = math.max(90, math.ceil(toastContent.AbsoluteSize.X))
+            if w > 0 then
+                wrap.Size = UDim2.fromOffset(w, 40)
+                toast.Size = UDim2.fromOffset(w, 40)
+            end
+        end
+        toastContent:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncToastWidth)
+        task.defer(syncToastWidth)
 
         tween(toast, 0.26, { Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 0.16 }, Enum.EasingStyle.Quint)
         tween(toastStroke, 0.24, { Transparency = 0.78 })
@@ -901,22 +922,27 @@ function GlassUI:CreateWindow(options)
         Name = "MainWindow",
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-        BackgroundTransparency = Theme.WindowTransparency,
+        BackgroundTransparency = 0,
         ClipsDescendants = true,
         ZIndex = 2,
         Parent = RootWrapper,
     })
     addCorner(MainFrame, 15)
     -- Crisp luminous 1px top-lit Liquid Glass outer border (rgba 0.26 top -> 0.16 bottom)
-    addGlassRim(MainFrame, 0.74, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.15)
+    addGlassRim(MainFrame, 0.72, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.15)
 
-    -- Smoked midnight-blue slate vertical gradient (#162032 -> #0F172A -> #0C1322)
+    -- Smoked midnight-blue slate gradient with lighter bottom translucency so blur shines evenly
     create("UIGradient", {
-        Rotation = 105,
+        Rotation = 90,
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Theme.WindowTop),
             ColorSequenceKeypoint.new(0.5, Theme.WindowMid),
             ColorSequenceKeypoint.new(1, Theme.WindowBottom),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, Theme.WindowTransparency),
+            NumberSequenceKeypoint.new(0.55, math.min(0.95, Theme.WindowTransparency + 0.05)),
+            NumberSequenceKeypoint.new(1, math.min(0.95, Theme.WindowTransparency + 0.10)),
         }),
         Parent = MainFrame,
     })
@@ -1014,33 +1040,36 @@ function GlassUI:CreateWindow(options)
         Name = "LogoBox",
         AnchorPoint = Vector2.new(0, 0.5),
         Position = UDim2.new(0, 0, 0.5, 0),
-        Size = UDim2.fromOffset(30, 30),
+        Size = UDim2.fromOffset(32, 32),
         BackgroundColor3 = Color3.fromRGB(9, 13, 24),
         BackgroundTransparency = 0.04,
         ClipsDescendants = true,
         ZIndex = 6,
         Parent = BrandFrame,
     })
-    addCorner(LogoBox, 8)
+    addCorner(LogoBox, 9)
     addStroke(LogoBox, Theme.Accent, 0.45, 1)
 
     create("ImageLabel", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(40, 40),
+        Size = UDim2.fromOffset(44, 44),
         BackgroundTransparency = 1,
         Image = ASSETS.RadialGlow,
         ImageColor3 = Theme.Accent,
-        ImageTransparency = 0.62,
+        ImageTransparency = 0.58,
         ZIndex = 6,
         Parent = LogoBox,
     })
+
+    local defaultLogoAsset = "rbxassetid://92819816460079"
+    local resolvedLogoImg = (options.LogoImage == false) and nil or (options.LogoImage or defaultLogoAsset)
 
     local LogoImg = create("ImageLabel", {
         Name = "LogoImage",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(22, 22),
+        Size = UDim2.fromOffset(25, 25),
         BackgroundTransparency = 1,
         ScaleType = Enum.ScaleType.Fit,
         Visible = false,
@@ -1064,24 +1093,18 @@ function GlassUI:CreateWindow(options)
         Parent = LogoFallbackText,
     })
 
-    if options.LogoImage and #tostring(options.LogoImage) > 0 then
-        LogoImg.Image = resolveIconAsset(options.LogoImage)
+    if resolvedLogoImg and #tostring(resolvedLogoImg) > 0 then
+        LogoImg.Image = resolveIconAsset(resolvedLogoImg)
         LogoImg.Visible = true
         LogoFallbackText.Visible = false
-    else
-        local logoUrl = options.LogoUrl
-        if logoUrl == nil then
-            logoUrl = "https://raw.githubusercontent.com/lecookie54/GlassUI/refs/heads/main/logo.png"
-        end
-        if type(logoUrl) == "string" and #logoUrl > 0 then
-            loadCustomImageFromUrl(logoUrl, configFolder .. "/assets", "logo.png", function(assetId)
-                if LogoImg and LogoImg.Parent then
-                    LogoImg.Image = assetId
-                    LogoImg.Visible = true
-                    LogoFallbackText.Visible = false
-                end
-            end)
-        end
+    elseif type(options.LogoUrl) == "string" and #options.LogoUrl > 0 then
+        loadCustomImageFromUrl(options.LogoUrl, configFolder .. "/assets", "logo.png", function(assetId)
+            if LogoImg and LogoImg.Parent then
+                LogoImg.Image = assetId
+                LogoImg.Visible = true
+                LogoFallbackText.Visible = false
+            end
+        end)
     end
 
     create("TextLabel", {
@@ -1524,8 +1547,8 @@ function GlassUI:CreateWindow(options)
         end)
     end
 
-    -- Window Chrome Buttons: 45° Tilted Pin, Minimize, Close (uniform 14px Lucide stroke weight)
-    local function makeChromeBtn(iconName, order, baseRotation, onClick)
+    -- Window Chrome Buttons: Harmonized 45° Tilted Pin, Minimize, Close
+    local function makeChromeBtn(iconName, iconSize, order, baseRotation, onClick)
         local btn = create("TextButton", {
             LayoutOrder = order,
             Size = UDim2.fromOffset(26, 26),
@@ -1537,17 +1560,17 @@ function GlassUI:CreateWindow(options)
             Parent = RightGroup,
         })
         addCorner(btn, 7)
-        local ico, setIcoColor = createIcon(iconName, 14, Theme.TextSecondary, btn, 7, baseRotation)
+        local ico, setIcoColor = createIcon(iconName, iconSize, Theme.KeycapText, btn, 7, baseRotation)
         ico.AnchorPoint = Vector2.new(0.5, 0.5)
         ico.Position = UDim2.fromScale(0.5, 0.5)
 
         connect(btn.MouseEnter, function()
             tween(btn, 0.12, { BackgroundTransparency = 0.90 })
-            setIcoColor(iconName == "x" and Theme.Danger or Theme.TextPrimary, true)
+            setIcoColor(iconName == "x" and Theme.Danger or Color3.fromRGB(255, 255, 255), true)
         end)
         connect(btn.MouseLeave, function()
             tween(btn, 0.12, { BackgroundTransparency = 1 })
-            setIcoColor(iconName == "pin" and Window.Pinned and Theme.AccentBright or Theme.TextSecondary, true)
+            setIcoColor(iconName == "pin" and Window.Pinned and Theme.AccentBright or Theme.KeycapText, true)
         end)
         connect(btn.MouseButton1Click, function()
             onClick(setIcoColor, ico)
@@ -1555,10 +1578,10 @@ function GlassUI:CreateWindow(options)
         return btn, setIcoColor
     end
 
-    makeChromeBtn("pin", 3, 45, function(setIcoColor, ico)
+    makeChromeBtn("pin", 14, 3, 45, function(setIcoColor, ico)
         Window.Pinned = not Window.Pinned
         ico.Image = resolveIconAsset(Window.Pinned and "pin-off" or "pin")
-        setIcoColor(Window.Pinned and Theme.AccentBright or Theme.TextSecondary, true)
+        setIcoColor(Window.Pinned and Theme.AccentBright or Theme.KeycapText, true)
         Window:Notify({
             Text = Window.Pinned and "Window position pinned" or "Window position unpinned",
             Type = "info",
@@ -1567,7 +1590,7 @@ function GlassUI:CreateWindow(options)
     end)
 
     local BodyContainer
-    makeChromeBtn("minus", 4, 0, function()
+    makeChromeBtn("minus", 15, 4, 0, function()
         closeActiveDropdown()
         Window.Minimized = not Window.Minimized
         BlurCtrl:SetActive(not Window.Minimized and Window.Visible)
@@ -1584,16 +1607,18 @@ function GlassUI:CreateWindow(options)
         end
     end)
 
-    makeChromeBtn("x", 5, 0, function()
+    makeChromeBtn("x", 15, 5, 0, function()
         Window:Destroy()
     end)
 
     ----------------------------------------------------------------------------
-    -- Smooth Dragging via Header (Mouse + Touch)
+    -- Silky-Smooth Exponential Lerp Dragging via Header (Mouse + Touch)
     ----------------------------------------------------------------------------
     do
         local dragging = false
         local dragStart, startPos
+        local targetPos = RootWrapper.Position
+        local lerping = false
 
         connect(Header.InputBegan, function(input)
             if Window.Pinned then return end
@@ -1602,6 +1627,8 @@ function GlassUI:CreateWindow(options)
                 dragging = true
                 dragStart = input.Position
                 startPos = RootWrapper.Position
+                targetPos = startPos
+                lerping = true
                 input.Changed:Connect(function()
                     if input.UserInputState == Enum.UserInputState.End then
                         dragging = false
@@ -1614,12 +1641,27 @@ function GlassUI:CreateWindow(options)
             if not dragging then return end
             if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
                 local delta = input.Position - dragStart
-                RootWrapper.Position = UDim2.new(
+                targetPos = UDim2.new(
                     startPos.X.Scale,
                     startPos.X.Offset + delta.X,
                     startPos.Y.Scale,
                     startPos.Y.Offset + delta.Y
                 )
+                lerping = true
+            end
+        end)
+
+        connect(RunService.RenderStepped, function(dt)
+            if not lerping then return end
+            local cur = RootWrapper.Position
+            local alpha = 1 - math.exp(-dt * 24)
+            local nx = cur.X.Offset + (targetPos.X.Offset - cur.X.Offset) * alpha
+            local ny = cur.Y.Offset + (targetPos.Y.Offset - cur.Y.Offset) * alpha
+            if not dragging and math.abs(targetPos.X.Offset - nx) < 0.25 and math.abs(targetPos.Y.Offset - ny) < 0.25 then
+                RootWrapper.Position = targetPos
+                lerping = false
+            else
+                RootWrapper.Position = UDim2.new(targetPos.X.Scale, nx, targetPos.Y.Scale, ny)
             end
         end)
     end
@@ -1772,9 +1814,9 @@ function GlassUI:CreateWindow(options)
     end
 
     ----------------------------------------------------------------------------
-    -- Right Content Area (Greeting + Clipped Bento Pages + Dedicated 36px Footer)
+    -- Right Content Area (Greeting + Clipped Bento Pages + Balanced 32px Footer)
     ----------------------------------------------------------------------------
-    local FooterHeight = 36
+    local FooterHeight = 32
     local ContentArea = create("Frame", {
         Name = "ContentArea",
         Position = UDim2.fromOffset(SidebarWidth, 0),
@@ -1786,8 +1828,8 @@ function GlassUI:CreateWindow(options)
 
     local PageHeaderLabel = create("TextLabel", {
         Name = "PageGreeting",
-        Position = UDim2.fromOffset(20, 13),
-        Size = UDim2.new(1, -40, 0, 28),
+        Position = UDim2.fromOffset(20, 11),
+        Size = UDim2.new(1, -40, 0, 26),
         BackgroundTransparency = 1,
         FontFace = Theme.FontSemiBold,
         Text = options.Greeting or ("Welcome back, " .. displayName),
@@ -1799,11 +1841,11 @@ function GlassUI:CreateWindow(options)
         Parent = ContentArea,
     })
 
-    -- Strictly clipped container ending cleanly above the dedicated FooterBar
+    -- Strictly clipped container ending cleanly right above FooterBar
     local PagesContainer = create("Frame", {
         Name = "PagesContainer",
-        Position = UDim2.fromOffset(0, 46),
-        Size = UDim2.new(1, 0, 1, -(46 + FooterHeight)),
+        Position = UDim2.fromOffset(0, 42),
+        Size = UDim2.new(1, 0, 1, -(42 + FooterHeight)),
         BackgroundTransparency = 1,
         ClipsDescendants = true,
         ZIndex = 4,
@@ -2090,13 +2132,13 @@ function GlassUI:CreateWindow(options)
         for _, tab in ipairs(Window.Tabs) do
             local active = (tab == targetTab)
             tab.Page.Visible = active
-            tween(tab.Button, 0.16, { BackgroundTransparency = active and 0.89 or 1 })
-            tween(tab.Stroke, 0.16, { Transparency = active and 0.65 or 1 })
+            tween(tab.Button, 0.16, { BackgroundTransparency = active and 0.88 or 1 })
+            tween(tab.Stroke, 0.16, { Transparency = active and 0.56 or 1 })
             tween(tab.Indicator, 0.18, {
                 BackgroundTransparency = active and 0 or 1,
                 Size = UDim2.fromOffset(3, active and 18 or 6),
             })
-            tween(tab.IndicatorGlow, 0.18, { ImageTransparency = active and 0.64 or 1 })
+            tween(tab.IndicatorGlow, 0.18, { ImageTransparency = active and 0.60 or 1 })
             tween(tab.Label, 0.16, { TextColor3 = active and Color3.fromRGB(255, 255, 255) or Theme.TextSecondary })
             tab.SetIconColor(active and Color3.fromRGB(255, 255, 255) or Theme.KeycapText, true)
         end
@@ -2115,7 +2157,7 @@ function GlassUI:CreateWindow(options)
             Name = "Tab_" .. tabName,
             LayoutOrder = #Window.Tabs + 1,
             Size = UDim2.new(1, 0, 0, 35),
-            BackgroundColor3 = Theme.SurfaceBg,
+            BackgroundColor3 = Color3.fromRGB(165, 205, 255),
             BackgroundTransparency = 1,
             AutoButtonColor = false,
             ClipsDescendants = true,
@@ -2124,8 +2166,13 @@ function GlassUI:CreateWindow(options)
             Parent = TabListScroll,
         })
         addCorner(tabBtn, 9)
-        -- Translucent bluish border around the floating active pill
-        local tabStroke = addStroke(tabBtn, Color3.fromRGB(147, 197, 253), 1, 1)
+        -- Subtle azure-tinted glass border echoing the left blue accent bar
+        local tabStroke = addStroke(tabBtn, Color3.fromRGB(96, 165, 250), 1, 1)
+        create("UIGradient", {
+            Rotation = 0,
+            Color = ColorSequence.new(Color3.fromRGB(96, 165, 250), Color3.fromRGB(186, 215, 255)),
+            Parent = tabStroke,
+        })
 
         -- Soft interior blue glow behind indicator
         local indGlow = create("ImageLabel", {
@@ -2248,13 +2295,25 @@ function GlassUI:CreateWindow(options)
                 Parent = targetCol,
             })
             addCorner(Card, 12)
-            -- Luminous 1px top-lit glass rim around each card (rgba 0.22 top -> 0.14 bottom)
-            addGlassRim(Card, 0.78, 0.86, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+            -- Luminous top-lit Liquid Glass rim (brighter top -> soft bottom so cards float)
+            addGlassRim(Card, 0.68, 0.86, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
 
-            -- Apple Liquid Glass subtle top sheen inside the card
+            -- 4% frosted white veil across the card to lift it above the dark window
+            local CardVeil = create("Frame", {
+                Name = "FrostedVeil",
+                Size = UDim2.fromScale(1, 1),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                BackgroundTransparency = 0.96,
+                BorderSizePixel = 0,
+                ZIndex = 4,
+                Parent = Card,
+            })
+            addCorner(CardVeil, 12)
+
+            -- Apple Liquid Glass top reflection sheen inside the card
             local CardSheen = create("Frame", {
                 Name = "CardSheen",
-                Size = UDim2.new(1, 0, 0, 48),
+                Size = UDim2.new(1, 0, 0, 44),
                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BackgroundTransparency = 0,
                 BorderSizePixel = 0,
@@ -2264,10 +2323,31 @@ function GlassUI:CreateWindow(options)
             create("UIGradient", {
                 Rotation = 90,
                 Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0, 0.935),
+                    NumberSequenceKeypoint.new(0, 0.915),
                     NumberSequenceKeypoint.new(1, 1),
                 }),
                 Parent = CardSheen,
+            })
+
+            -- Crisp 1px top specular catchlight on each floating card
+            local CardTopSpec = create("Frame", {
+                Name = "CardTopSpecular",
+                Size = UDim2.new(1, -20, 0, 1),
+                Position = UDim2.fromOffset(10, 0),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                BackgroundTransparency = 0.78,
+                BorderSizePixel = 0,
+                ZIndex = 5,
+                Parent = Card,
+            })
+            create("UIGradient", {
+                Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 1),
+                    NumberSequenceKeypoint.new(0.2, 0),
+                    NumberSequenceKeypoint.new(0.8, 0),
+                    NumberSequenceKeypoint.new(1, 1),
+                }),
+                Parent = CardTopSpec,
             })
 
             local CardContent = create("Frame", {
@@ -2278,11 +2358,11 @@ function GlassUI:CreateWindow(options)
                 ZIndex = 5,
                 Parent = Card,
             })
-            addPadding(CardContent, 11, 15, 11, 15)
+            addPadding(CardContent, 12, 15, 12, 15)
 
             create("UIListLayout", {
                 SortOrder = Enum.SortOrder.LayoutOrder,
-                Padding = UDim.new(0, 6),
+                Padding = UDim.new(0, 7),
                 Parent = CardContent,
             })
 
@@ -2597,7 +2677,7 @@ function GlassUI:CreateWindow(options)
                 local resetBtn = create("TextButton", {
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, 0, 0.5, 0),
-                    Size = UDim2.fromOffset(16, 16),
+                    Size = UDim2.fromOffset(14, 14),
                     BackgroundTransparency = 1,
                     Text = "",
                     ZIndex = 6,
@@ -2615,16 +2695,18 @@ function GlassUI:CreateWindow(options)
                     tween(resetIco, 0.12, { ImageColor3 = Theme.TextMuted, ImageTransparency = 0.28 })
                 end)
 
+                -- Fixed-width strictly right-aligned value label flush 6px left of reset icon
                 local valueLabel = create("TextLabel", {
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -20, 0.5, 0),
-                    Size = UDim2.fromOffset(38, 20),
+                    Size = UDim2.fromOffset(44, 20),
                     BackgroundTransparency = 1,
                     FontFace = Theme.FontSemiBold,
                     Text = formatNumber(value, decimals) .. suffix,
                     TextColor3 = Theme.TextPrimary,
                     TextSize = 13,
                     TextXAlignment = Enum.TextXAlignment.Right,
+                    TextYAlignment = Enum.TextYAlignment.Center,
                     ZIndex = 5,
                     Parent = row,
                 })
@@ -2632,8 +2714,8 @@ function GlassUI:CreateWindow(options)
                 -- Wider central slider track
                 local trackHit = create("TextButton", {
                     AnchorPoint = Vector2.new(0, 0.5),
-                    Position = UDim2.new(0, 104, 0.5, 0),
-                    Size = UDim2.new(1, -166, 0, 20),
+                    Position = UDim2.new(0, 102, 0.5, 0),
+                    Size = UDim2.new(1, -170, 0, 20),
                     BackgroundTransparency = 1,
                     Text = "",
                     ZIndex = 6,
