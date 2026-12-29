@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "3.0.0",
+    Version = "3.0.1",
     Windows = {},
 }
 
@@ -3635,6 +3635,7 @@ function GlassUI:CreateKeyLoader(options)
     local configFolder    = options.ConfigFolder or "SynoraHub_Configs"
     local saveKeyFile     = options.SaveKeyFile or "saved_key.txt"
     local rememberDefault = options.RememberDefault ~= false
+    local autoVerify      = options.AutoVerify ~= false
     local getKeyUrl       = options.GetKeyUrl or "https://synorahub.example/get-key"
     local discordUrl      = options.DiscordUrl or "https://discord.gg/synorahub"
     local useBlur         = options.Blur ~= false
@@ -3642,6 +3643,52 @@ function GlassUI:CreateKeyLoader(options)
     local useSnow         = options.Snow ~= false
     local snowCount       = math.clamp(options.SnowCount or 30, 10, 60)
     local guiName         = "GlassUI_KeyLoader_" .. titleText:gsub("%s+", "_")
+
+    local function evaluateKey(rawKey)
+        if type(options.Verify) == "function" then
+            local ok, res, extra = pcall(options.Verify, rawKey)
+            if ok then
+                return res == true, extra
+            else
+                warn("[GlassUI KeyLoader Verify Error] " .. tostring(res))
+                return false, "Verification error"
+            end
+        elseif type(options.ValidKeys) == "table" then
+            for _, k in ipairs(options.ValidKeys) do
+                if k == rawKey then
+                    return true, {}
+                end
+            end
+            return false, "Invalid access key"
+        end
+        return true, {}
+    end
+
+    -- Silent auto-verify: if a valid remembered key exists on disk, open the hub directly without showing the loader
+    local keyFilePath = configFolder .. "/" .. saveKeyFile
+    local savedKey = fsRead(keyFilePath)
+    local savedKeyExpiredMsg = nil
+    if savedKey then
+        savedKey = savedKey:gsub("^%s+", ""):gsub("%s+$", "")
+    end
+    if autoVerify and savedKey and #savedKey > 0 then
+        local valid, infoOrErr = evaluateKey(savedKey)
+        if valid then
+            safeCallback(options.OnSuccess, savedKey, type(infoOrErr) == "table" and infoOrErr or {})
+            return {
+                AutoVerified = true,
+                Destroyed = true,
+                Visible = false,
+                Close = function() end,
+                SetVisible = function() end,
+                Notify = function() end,
+            }
+        else
+            fsDelete(keyFilePath)
+            savedKey = nil
+            savedKeyExpiredMsg = type(infoOrErr) == "string" and ("Saved key invalid: " .. infoOrErr) or "Saved key expired"
+        end
+    end
 
     local guiParent = getGuiParent()
     local existing = guiParent:FindFirstChild(guiName)
@@ -4144,11 +4191,14 @@ function GlassUI:CreateKeyLoader(options)
         setKeyIcoColor(Color3.fromRGB(148, 163, 184), true)
     end)
 
-    -- Pre-fill remembered key if saved on disk
-    local keyFilePath = configFolder .. "/" .. saveKeyFile
-    local savedKey = fsRead(keyFilePath)
+    -- Pre-fill remembered key if AutoVerify is disabled and a saved key exists
     if savedKey and #savedKey > 0 then
-        KeyInput.Text = savedKey:gsub("^%s+", ""):gsub("%s+$", "")
+        KeyInput.Text = savedKey
+    end
+    if savedKeyExpiredMsg then
+        task.delay(0.25, function()
+            Loader:Notify({ Text = savedKeyExpiredMsg, Type = "warning", Duration = 3 })
+        end)
     end
 
     -- Remember key Toggle Row (reusing exact 36x20 hub switch style)
@@ -4503,31 +4553,10 @@ function GlassUI:CreateKeyLoader(options)
 
         setLoadingState(true)
         task.spawn(function()
-            local valid = false
-            local infoOrErr = nil
-
-            if type(options.Verify) == "function" then
-                local ok, res, extra = pcall(options.Verify, rawKey)
-                if ok then
-                    valid = res == true
-                    infoOrErr = extra
-                else
-                    valid = false
-                    infoOrErr = "Verification error"
-                    warn("[GlassUI KeyLoader Verify Error] " .. tostring(res))
-                end
-            elseif type(options.ValidKeys) == "table" then
+            if type(options.Verify) ~= "function" then
                 task.wait(0.35)
-                for _, k in ipairs(options.ValidKeys) do
-                    if k == rawKey then
-                        valid = true
-                        break
-                    end
-                end
-            else
-                task.wait(0.35)
-                valid = true
             end
+            local valid, infoOrErr = evaluateKey(rawKey)
 
             if Loader.Destroyed then return end
 
