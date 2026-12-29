@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "2.4.0",
+    Version = "2.5.0",
     Windows = {},
 }
 
@@ -136,7 +136,7 @@ local ASSETS = {
     Shadow     = "rbxassetid://8992230677",
     NoiseLight = "rbxassetid://9968344105",
     NoiseGrain = "rbxassetid://9968344227",
-    RadialGlow = "rbxassetid://5028857084",
+    RadialGlow = "rbxassetid://284205403", -- Verified pure-alpha soft circular radial glow
 }
 
 GlassUI.Icons = LucideIcons
@@ -579,10 +579,10 @@ function GlassUI:CreateWindow(options)
     options = options or {}
     local Theme = mergeTheme(options.Theme)
 
-    local titleText       = options.Title or "Script Hub"
+    local titleText       = options.Title or "SynoraHub"
     local toggleKey       = normalizeKeyCode(options.ToggleKey) or Enum.KeyCode.Insert
     local windowSize      = options.Size or UDim2.fromOffset(880, 505)
-    local configFolder    = options.ConfigFolder or "GlassUI_Configs"
+    local configFolder    = options.ConfigFolder or "SynoraHub_Configs"
     local defaultProfile  = options.DefaultProfile or "Default"
     local initialProfiles = options.Profiles or { defaultProfile }
     local useBlur         = options.Blur ~= false
@@ -591,7 +591,15 @@ function GlassUI:CreateWindow(options)
     local showStopAll     = options.ShowStopAll ~= false
     local showSearch      = options.ShowSearch ~= false
     local showUserCard    = options.ShowUserCard ~= false
-    local userRole        = options.UserRole or "Premium"
+    local isPremium       = options.IsPremium
+    if isPremium == nil then
+        isPremium = (options.UserRole == nil) or (tostring(options.UserRole):lower() == "premium")
+    end
+    local userRole        = options.UserRole or (isPremium and "Premium" or "Free")
+    local keyExpiresAt    = options.KeyExpiresAt
+    if not keyExpiresAt and type(options.KeyTimeRemaining) == "number" then
+        keyExpiresAt = os.time() + math.max(0, math.floor(options.KeyTimeRemaining))
+    end
     local displayName     = options.UserName or (LocalPlayer and LocalPlayer.Name) or "Player"
     local guiName         = "GlassUI_" .. titleText:gsub("%s+", "_")
 
@@ -643,6 +651,8 @@ function GlassUI:CreateWindow(options)
         MemoryProfiles = {},
         ConfigFolder = configFolder,
         ToggleKey = toggleKey,
+        IsPremium = isPremium,
+        KeyExpiresAt = keyExpiresAt,
         _activeDropdownClose = nil,
         _listeningKeybind = false,
     }
@@ -735,39 +745,39 @@ function GlassUI:CreateWindow(options)
         local keyText = opts.Keybind and (typeof(opts.Keybind) == "EnumItem" and keyCodeToLabel(opts.Keybind) or tostring(opts.Keybind)) or nil
         local kind = (opts.Type or "info"):lower()
 
-        local dotColor = Color3.fromRGB(56, 165, 255) -- Electric azure glow dot
+        local dotColor = Color3.fromRGB(37, 137, 255) -- Electric blue dot matching reference
         if kind == "success" then dotColor = Theme.Success
         elseif kind == "warning" then dotColor = Theme.Warning
         elseif kind == "error" or kind == "danger" then dotColor = Theme.Danger
         elseif opts.Color then dotColor = opts.Color end
 
-        local keyCapW = (keyText and #keyText > 0) and (#keyText == 1 and 20 or math.max(22, #keyText * 6 + 10)) or 0
+        local keyCapW = (keyText and #keyText > 0) and (#keyText == 1 and 19 or math.max(20, #keyText * 6 + 9)) or 0
 
-        -- Compact frosted charcoal pill (#1C2128, 36px height, 10px radius) matching reference 1:1
+        -- Compact smoked neutral frosted pill (34px height, 9px radius, #262A30 at 0.24 transparency)
         local toast = create("Frame", {
             Name = "Toast",
             AnchorPoint = Vector2.new(1, 1),
-            Size = UDim2.fromOffset(0, 36),
+            Size = UDim2.fromOffset(0, 34),
             AutomaticSize = Enum.AutomaticSize.X,
-            BackgroundColor3 = Color3.fromRGB(28, 33, 40), -- #1C2128
+            BackgroundColor3 = Color3.fromRGB(38, 42, 48),
             BackgroundTransparency = 1,
             ZIndex = 121,
             Parent = NotifyHolder,
         })
-        addCorner(toast, 10)
+        addCorner(toast, 9)
         local toastStroke = addStroke(toast, Color3.fromRGB(255, 255, 255), 1, 1)
         local toastScale = create("UIScale", { Scale = 0.92, Parent = toast })
-        addPadding(toast, 0, 10, 0, 14)
+        addPadding(toast, 0, 10, 0, 12)
 
         create("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 9),
+            Padding = UDim.new(0, 8),
             Parent = toast,
         })
 
-        -- Clean glowing blue dot (8x8 core + soft 20x20 radial halo, zero dark box)
+        -- True circular radial glow (20x20) + 7x7 electric blue dot, zero square artifact
         local dotWrap = create("Frame", {
             LayoutOrder = 1,
             Size = UDim2.fromOffset(10, 10),
@@ -791,7 +801,7 @@ function GlassUI:CreateWindow(options)
         local dotCore = create("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(8, 8),
+            Size = UDim2.fromOffset(7, 7),
             BackgroundColor3 = dotColor,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
@@ -803,12 +813,12 @@ function GlassUI:CreateWindow(options)
 
         local msgLabel = create("TextLabel", {
             LayoutOrder = 2,
-            Size = UDim2.fromOffset(0, 20),
+            Size = UDim2.fromOffset(0, 18),
             AutomaticSize = Enum.AutomaticSize.X,
             BackgroundTransparency = 1,
             FontFace = Theme.FontSemiBold,
             Text = text,
-            TextColor3 = Theme.TextPrimary,
+            TextColor3 = Color3.fromRGB(238, 241, 246),
             TextSize = 13,
             TextTransparency = 1,
             ZIndex = 122,
@@ -819,7 +829,7 @@ function GlassUI:CreateWindow(options)
         if keyText and #keyText > 0 then
             sepLabel = create("TextLabel", {
                 LayoutOrder = 3,
-                Size = UDim2.fromOffset(5, 20),
+                Size = UDim2.fromOffset(4, 18),
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontSemiBold,
                 Text = "·",
@@ -832,7 +842,7 @@ function GlassUI:CreateWindow(options)
 
             capFrame = create("Frame", {
                 LayoutOrder = 4,
-                Size = UDim2.fromOffset(keyCapW, 20),
+                Size = UDim2.fromOffset(keyCapW, 19),
                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BackgroundTransparency = 1,
                 ZIndex = 122,
@@ -846,7 +856,7 @@ function GlassUI:CreateWindow(options)
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontMedium,
                 Text = keyText,
-                TextColor3 = Theme.KeycapText,
+                TextColor3 = Color3.fromRGB(185, 193, 204),
                 TextSize = 11,
                 TextTransparency = 1,
                 ZIndex = 123,
@@ -855,14 +865,14 @@ function GlassUI:CreateWindow(options)
         end
 
         tween(toastScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-        tween(toast, 0.20, { BackgroundTransparency = 0.20 })
-        tween(toastStroke, 0.20, { Transparency = 0.86 })
-        tween(dotHalo, 0.20, { ImageTransparency = 0.65 })
+        tween(toast, 0.20, { BackgroundTransparency = 0.24 })
+        tween(toastStroke, 0.20, { Transparency = 0.85 })
+        tween(dotHalo, 0.20, { ImageTransparency = 0.58 })
         tween(dotCore, 0.18, { BackgroundTransparency = 0 })
         tween(msgLabel, 0.18, { TextTransparency = 0 })
         if sepLabel then tween(sepLabel, 0.18, { TextTransparency = 0 }) end
         if capFrame then
-            tween(capFrame, 0.18, { BackgroundTransparency = 0.89 })
+            tween(capFrame, 0.18, { BackgroundTransparency = 0.90 })
             tween(capStroke, 0.18, { Transparency = 0.78 })
             tween(capText, 0.18, { TextTransparency = 0 })
         end
@@ -1802,26 +1812,30 @@ function GlassUI:CreateWindow(options)
             Position = UDim2.fromOffset(48, 27),
             Size = UDim2.fromOffset(0, 16),
             AutomaticSize = Enum.AutomaticSize.X,
-            BackgroundColor3 = Theme.Accent,
-            BackgroundTransparency = 0.80,
+            BackgroundColor3 = isPremium and Theme.Accent or Theme.SurfaceBg,
+            BackgroundTransparency = isPremium and 0.80 or 0.90,
             ZIndex = 6,
             Parent = UserCard,
         })
         addCorner(RolePill, 99)
-        addStroke(RolePill, Theme.AccentBright, 0.45, 1)
+        local RoleStroke = addStroke(RolePill, isPremium and Theme.AccentBright or Theme.Border, isPremium and 0.45 or 0.78, 1)
         addPadding(RolePill, 0, 8, 0, 8)
 
-        create("TextLabel", {
+        local RoleLabel = create("TextLabel", {
             Size = UDim2.fromOffset(0, 16),
             AutomaticSize = Enum.AutomaticSize.X,
             BackgroundTransparency = 1,
             FontFace = Theme.FontSemiBold,
             Text = userRole,
-            TextColor3 = Color3.fromRGB(165, 212, 255),
+            TextColor3 = isPremium and Color3.fromRGB(165, 212, 255) or Theme.TextSecondary,
             TextSize = 10,
             ZIndex = 6,
             Parent = RolePill,
         })
+
+        Window._rolePill = RolePill
+        Window._roleStroke = RoleStroke
+        Window._roleLabel = RoleLabel
     end
 
     ----------------------------------------------------------------------------
@@ -1959,6 +1973,7 @@ function GlassUI:CreateWindow(options)
         Size = UDim2.new(1, -40, 1, 0),
         BackgroundTransparency = 1,
         FontFace = Theme.FontRegular,
+        RichText = true,
         Text = "0 ms  ·  60 FPS  ·  [" .. keyCodeToLabel(toggleKey) .. "] Hide",
         TextColor3 = Theme.TextMuted,
         TextSize = 12,
@@ -1967,11 +1982,95 @@ function GlassUI:CreateWindow(options)
         Parent = FooterBar,
     })
 
-    -- Live Ping & FPS updater
+    -- Live Ping, FPS & Conditional Key Countdown (hidden for Premium, live for non-Premium)
     do
         local frameCount = 0
         local lastTick = os.clock()
         local currentFps = 60
+        local lastPingMs = 0
+        local lastKeyText = ""
+        local lastKeyMinuteBucket = -1
+        local lastKeySecond = -1
+
+        local function buildKeySegment(force)
+            if Window.IsPremium or not Window.KeyExpiresAt then
+                lastKeyText = ""
+                return ""
+            end
+            local nowSec = os.time()
+            local remaining = math.max(0, math.floor(Window.KeyExpiresAt - nowSec))
+
+            if remaining >= 3600 then
+                local bucket = math.floor(remaining / 60)
+                if force or bucket ~= lastKeyMinuteBucket then
+                    lastKeyMinuteBucket = bucket
+                    local hrs = math.floor(remaining / 3600)
+                    local mins = math.floor((remaining % 3600) / 60)
+                    lastKeyText = string.format("  ·  Key: %dh %02dm left", hrs, mins)
+                end
+            else
+                if force or remaining ~= lastKeySecond then
+                    lastKeySecond = remaining
+                    if remaining <= 0 then
+                        lastKeyText = '  ·  <font color="#F59E0B">Key: Expired</font>'
+                    else
+                        local mins = math.floor(remaining / 60)
+                        local secs = remaining % 60
+                        local formatted = string.format("Key: %dm %02ds left", mins, secs)
+                        if remaining < 900 then
+                            lastKeyText = '  ·  <font color="#F59E0B">' .. formatted .. "</font>"
+                        else
+                            lastKeyText = "  ·  " .. formatted
+                        end
+                    end
+                end
+            end
+            return lastKeyText
+        end
+
+        local function refreshFooter(forceKey)
+            local base = string.format(
+                "%d ms  ·  %d FPS  ·  [%s] Hide",
+                lastPingMs,
+                currentFps,
+                keyCodeToLabel(Window.ToggleKey)
+            )
+            FooterLabel.Text = base .. buildKeySegment(forceKey)
+        end
+
+        function Window:SetPremium(state, roleName)
+            Window.IsPremium = state == true
+            local labelText = roleName or (Window.IsPremium and "Premium" or "Free")
+            if Window._roleLabel then
+                Window._roleLabel.Text = labelText
+                Window._roleLabel.TextColor3 = Window.IsPremium and Color3.fromRGB(165, 212, 255) or Theme.TextSecondary
+            end
+            if Window._rolePill then
+                Window._rolePill.BackgroundColor3 = Window.IsPremium and Theme.Accent or Theme.SurfaceBg
+                Window._rolePill.BackgroundTransparency = Window.IsPremium and 0.80 or 0.90
+            end
+            if Window._roleStroke then
+                Window._roleStroke.Color = Window.IsPremium and Theme.AccentBright or Theme.Border
+                Window._roleStroke.Transparency = Window.IsPremium and 0.45 or 0.78
+            end
+            refreshFooter(true)
+        end
+
+        function Window:SetKeyTimeRemaining(seconds)
+            if type(seconds) == "number" then
+                Window.KeyExpiresAt = os.time() + math.max(0, math.floor(seconds))
+            else
+                Window.KeyExpiresAt = nil
+            end
+            refreshFooter(true)
+        end
+
+        function Window:SetKeyExpiresAt(timestamp)
+            Window.KeyExpiresAt = type(timestamp) == "number" and timestamp or nil
+            refreshFooter(true)
+        end
+
+        refreshFooter(true)
 
         connect(RunService.RenderStepped, function()
             frameCount = frameCount + 1
@@ -1982,22 +2081,16 @@ function GlassUI:CreateWindow(options)
                 frameCount = 0
                 lastTick = now
 
-                local pingMs = 0
                 pcall(function()
                     local net = Stats:FindFirstChild("Network")
                     local srv = net and net:FindFirstChild("ServerStatsItem")
                     local dataPing = srv and srv:FindFirstChild("Data Ping")
                     if dataPing then
-                        pingMs = math.floor(dataPing:GetValue() + 0.5)
+                        lastPingMs = math.floor(dataPing:GetValue() + 0.5)
                     end
                 end)
 
-                FooterLabel.Text = string.format(
-                    "%d ms  ·  %d FPS  ·  [%s] Hide",
-                    pingMs,
-                    currentFps,
-                    keyCodeToLabel(Window.ToggleKey)
-                )
+                refreshFooter(false)
             end
         end)
     end
