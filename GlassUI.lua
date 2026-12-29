@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "2.5.0",
+    Version = "3.0.0",
     Windows = {},
 }
 
@@ -34,6 +34,7 @@ local GlassUI = {
 local LucideIcons = {
     ["activity"]       = "rbxassetid://10709752035",
     ["alert-triangle"] = "rbxassetid://10709753149",
+    ["arrow-right"]    = "rbxassetid://10709768347",
     ["arrow-up-right"] = "rbxassetid://10709768787",
     ["backpack"]       = "rbxassetid://10709769841",
     ["bell"]           = "rbxassetid://10709775704",
@@ -44,6 +45,7 @@ local LucideIcons = {
     ["chevron-down"]   = "rbxassetid://10709790948",
     ["chevron-right"]  = "rbxassetid://10709791437",
     ["chevron-up"]     = "rbxassetid://10709791523",
+    ["clipboard"]      = "rbxassetid://10709799288",
     ["code"]           = "rbxassetid://10709810463",
     ["compass"]        = "rbxassetid://10709811445",
     ["copy"]           = "rbxassetid://10709812159",
@@ -62,7 +64,9 @@ local LucideIcons = {
     ["home"]           = "rbxassetid://10723407389",
     ["info"]           = "rbxassetid://10723415903",
     ["key"]            = "rbxassetid://10723416652",
+    ["key-round"]      = "rbxassetid://83619031955390",
     ["layers"]         = "rbxassetid://10723424505",
+    ["loader-2"]       = "rbxassetid://10723433935",
     ["lock"]           = "rbxassetid://10723434711",
     ["map-pin"]        = "rbxassetid://10734886004",
     ["minus"]          = "rbxassetid://10734896206",
@@ -130,6 +134,14 @@ local IconAliases = {
     undo      = "rotate-ccw",
     vip       = "crown",
     premium   = "crown",
+}
+
+local SpriteIcons = {
+    ["discord"] = {
+        Image = "rbxassetid://116504596652500",
+        RectOffset = Vector2.new(0, 192),
+        RectSize = Vector2.new(96, 96),
+    },
 }
 
 local ASSETS = {
@@ -438,11 +450,16 @@ local function createIcon(iconName, size, color, parent, zIndex, rotation)
     size = size or 16
     color = color or Color3.fromRGB(203, 213, 225)
 
+    local spriteKey = type(iconName) == "string" and iconName:lower():gsub("^lucide%-", "") or nil
+    local sprite = spriteKey and SpriteIcons[spriteKey] or nil
+
     local img = create("ImageLabel", {
         Name = "Icon",
         Size = UDim2.fromOffset(size, size),
         BackgroundTransparency = 1,
-        Image = resolveIconAsset(iconName),
+        Image = sprite and sprite.Image or resolveIconAsset(iconName),
+        ImageRectOffset = sprite and sprite.RectOffset or Vector2.new(0, 0),
+        ImageRectSize = sprite and sprite.RectSize or Vector2.new(0, 0),
         ImageColor3 = color,
         Rotation = rotation or 0,
         ScaleType = Enum.ScaleType.Fit,
@@ -530,6 +547,214 @@ local function loadCustomImageFromUrl(url, cacheFolder, cacheFileName, onReady)
     end)
 end
 
+local function fsDelete(path)
+    if type(delfile) ~= "function" then return end
+    local ok, exists = pcall(isfile, path)
+    if ok and exists then pcall(delfile, path) end
+end
+
+local function copyToClipboard(text)
+    local fn = (type(setclipboard) == "function" and setclipboard)
+        or (type(toclipboard) == "function" and toclipboard)
+        or (type(syn) == "table" and type(syn.write_clipboard) == "function" and syn.write_clipboard)
+    if fn then
+        return pcall(fn, tostring(text))
+    end
+    return false
+end
+
+local function readFromClipboard()
+    local fn = (type(getclipboard) == "function" and getclipboard)
+        or (type(readclipboard) == "function" and readclipboard)
+    if fn then
+        local ok, res = pcall(fn)
+        if ok and type(res) == "string" then
+            return res
+        end
+    end
+    return nil
+end
+
+--------------------------------------------------------------------------------
+-- Shared Compact Frosted Toast Notification System (34px, circular blue glow)
+--------------------------------------------------------------------------------
+local function createToastHost(parentGui, Theme)
+    local NotifyHolder = create("Frame", {
+        Name = "Notifications",
+        AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, -18, 1, -18),
+        Size = UDim2.fromOffset(360, 420),
+        BackgroundTransparency = 1,
+        ZIndex = 120,
+        Parent = parentGui,
+    })
+
+    create("UIListLayout", {
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        HorizontalAlignment = Enum.HorizontalAlignment.Right,
+        VerticalAlignment = Enum.VerticalAlignment.Bottom,
+        Padding = UDim.new(0, 8),
+        Parent = NotifyHolder,
+    })
+
+    return function(opts)
+        if not NotifyHolder or not NotifyHolder.Parent then return end
+        opts = type(opts) == "string" and { Text = opts } or (opts or {})
+        local text = opts.Text or opts.Title or "Notification"
+        local duration = opts.Duration or 3
+        local keyText = opts.Keybind and (typeof(opts.Keybind) == "EnumItem" and keyCodeToLabel(opts.Keybind) or tostring(opts.Keybind)) or nil
+        local kind = (opts.Type or "info"):lower()
+
+        local dotColor = Color3.fromRGB(37, 137, 255)
+        if kind == "success" then dotColor = Theme.Success
+        elseif kind == "warning" then dotColor = Theme.Warning
+        elseif kind == "error" or kind == "danger" then dotColor = Theme.Danger
+        elseif opts.Color then dotColor = opts.Color end
+
+        local keyCapW = (keyText and #keyText > 0) and (#keyText == 1 and 19 or math.max(20, #keyText * 6 + 9)) or 0
+
+        local toast = create("Frame", {
+            Name = "Toast",
+            AnchorPoint = Vector2.new(1, 1),
+            Size = UDim2.fromOffset(0, 34),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundColor3 = Color3.fromRGB(38, 42, 48),
+            BackgroundTransparency = 1,
+            ZIndex = 121,
+            Parent = NotifyHolder,
+        })
+        addCorner(toast, 9)
+        local toastStroke = addStroke(toast, Color3.fromRGB(255, 255, 255), 1, 1)
+        local toastScale = create("UIScale", { Scale = 0.92, Parent = toast })
+        addPadding(toast, 0, 10, 0, 12)
+
+        create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 8),
+            Parent = toast,
+        })
+
+        local dotWrap = create("Frame", {
+            LayoutOrder = 1,
+            Size = UDim2.fromOffset(10, 10),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 122,
+            Parent = toast,
+        })
+        local dotHalo = create("ImageLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(20, 20),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Image = ASSETS.RadialGlow,
+            ImageColor3 = dotColor,
+            ImageTransparency = 1,
+            ZIndex = 122,
+            Parent = dotWrap,
+        })
+        local dotCore = create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(7, 7),
+            BackgroundColor3 = dotColor,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 123,
+            Parent = dotWrap,
+        })
+        create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = dotCore })
+        addCorner(dotCore, 99)
+
+        local msgLabel = create("TextLabel", {
+            LayoutOrder = 2,
+            Size = UDim2.fromOffset(0, 18),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontSemiBold,
+            Text = text,
+            TextColor3 = Color3.fromRGB(238, 241, 246),
+            TextSize = 13,
+            TextTransparency = 1,
+            ZIndex = 122,
+            Parent = toast,
+        })
+
+        local sepLabel, capFrame, capText, capStroke
+        if keyText and #keyText > 0 then
+            sepLabel = create("TextLabel", {
+                LayoutOrder = 3,
+                Size = UDim2.fromOffset(4, 18),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontSemiBold,
+                Text = "·",
+                TextColor3 = Theme.TextMuted,
+                TextSize = 13,
+                TextTransparency = 1,
+                ZIndex = 122,
+                Parent = toast,
+            })
+
+            capFrame = create("Frame", {
+                LayoutOrder = 4,
+                Size = UDim2.fromOffset(keyCapW, 19),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                BackgroundTransparency = 1,
+                ZIndex = 122,
+                Parent = toast,
+            })
+            addCorner(capFrame, 5)
+            capStroke = addStroke(capFrame, Color3.fromRGB(255, 255, 255), 1, 1)
+
+            capText = create("TextLabel", {
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontMedium,
+                Text = keyText,
+                TextColor3 = Color3.fromRGB(185, 193, 204),
+                TextSize = 11,
+                TextTransparency = 1,
+                ZIndex = 123,
+                Parent = capFrame,
+            })
+        end
+
+        tween(toastScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        tween(toast, 0.20, { BackgroundTransparency = 0.24 })
+        tween(toastStroke, 0.20, { Transparency = 0.85 })
+        tween(dotHalo, 0.20, { ImageTransparency = 0.58 })
+        tween(dotCore, 0.18, { BackgroundTransparency = 0 })
+        tween(msgLabel, 0.18, { TextTransparency = 0 })
+        if sepLabel then tween(sepLabel, 0.18, { TextTransparency = 0 }) end
+        if capFrame then
+            tween(capFrame, 0.18, { BackgroundTransparency = 0.90 })
+            tween(capStroke, 0.18, { Transparency = 0.78 })
+            tween(capText, 0.18, { TextTransparency = 0 })
+        end
+
+        task.delay(duration, function()
+            if not toast or not toast.Parent then return end
+            tween(toastScale, 0.20, { Scale = 0.92 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            tween(toast, 0.20, { BackgroundTransparency = 1 })
+            tween(toastStroke, 0.18, { Transparency = 1 })
+            tween(dotHalo, 0.18, { ImageTransparency = 1 })
+            tween(dotCore, 0.18, { BackgroundTransparency = 1 })
+            tween(msgLabel, 0.18, { TextTransparency = 1 })
+            if sepLabel then tween(sepLabel, 0.18, { TextTransparency = 1 }) end
+            if capFrame then
+                tween(capFrame, 0.18, { BackgroundTransparency = 1 })
+                tween(capStroke, 0.18, { Transparency = 1 })
+                tween(capText, 0.18, { TextTransparency = 1 })
+            end
+            task.wait(0.22)
+            if toast and toast.Parent then toast:Destroy() end
+        end)
+    end
+end
+
 --------------------------------------------------------------------------------
 -- Liquid Glass Lighting Blur Controller (works on ALL Roblox graphics levels 1-10)
 --------------------------------------------------------------------------------
@@ -542,14 +767,18 @@ local function createBlurController(enabled, blurSize)
     end
 
     local targetSize = blurSize or 10
+    local startSize = 0
     pcall(function()
         local stray = Lighting:FindFirstChild("GlassUI_LiquidBlur")
-        if stray then stray:Destroy() end
+        if stray and stray:IsA("BlurEffect") then
+            startSize = stray.Size
+            stray:Destroy()
+        end
     end)
 
     local blur = create("BlurEffect", {
         Name = "GlassUI_LiquidBlur",
-        Size = 0,
+        Size = startSize,
         Enabled = true,
         Parent = Lighting,
     })
@@ -3389,6 +3618,947 @@ function GlassUI:CreateWindow(options)
 
     table.insert(GlassUI.Windows, Window)
     return Window
+end
+
+--------------------------------------------------------------------------------
+-- Key Loader Modal (2-Column Split Liquid Glass + Subtle Snow + Smooth Transitions)
+--------------------------------------------------------------------------------
+function GlassUI:CreateKeyLoader(options)
+    options = options or {}
+    local Theme = mergeTheme(options.Theme)
+
+    local titleText       = options.Title or "SynoraHub"
+    local subtitleText    = options.Subtitle or "Enter your access key to continue"
+    local footerPrefix    = options.FooterText or "Secure loader"
+    local toggleKey       = normalizeKeyCode(options.ToggleKey) or Enum.KeyCode.Insert
+    local loaderSize      = options.Size or UDim2.fromOffset(640, 320)
+    local configFolder    = options.ConfigFolder or "SynoraHub_Configs"
+    local saveKeyFile     = options.SaveKeyFile or "saved_key.txt"
+    local rememberDefault = options.RememberDefault ~= false
+    local getKeyUrl       = options.GetKeyUrl or "https://synorahub.example/get-key"
+    local discordUrl      = options.DiscordUrl or "https://discord.gg/synorahub"
+    local useBlur         = options.Blur ~= false
+    local blurSize        = options.BlurSize or 10
+    local useSnow         = options.Snow ~= false
+    local snowCount       = math.clamp(options.SnowCount or 30, 10, 60)
+    local guiName         = "GlassUI_KeyLoader_" .. titleText:gsub("%s+", "_")
+
+    local guiParent = getGuiParent()
+    local existing = guiParent:FindFirstChild(guiName)
+    if existing then pcall(function() existing:Destroy() end) end
+
+    local ScreenGui = create("ScreenGui", {
+        Name = guiName,
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        IgnoreGuiInset = true,
+    })
+    protectGui(ScreenGui)
+    ScreenGui.Parent = guiParent
+
+    local BlurCtrl = createBlurController(useBlur, blurSize)
+    local fireToast = createToastHost(ScreenGui, Theme)
+
+    local Loader = {
+        ScreenGui = ScreenGui,
+        Visible = true,
+        Destroyed = false,
+        Verifying = false,
+        Remember = rememberDefault,
+        Connections = {},
+    }
+
+    local function connect(signal, fn)
+        local c = signal:Connect(fn)
+        table.insert(Loader.Connections, c)
+        return c
+    end
+
+    function Loader:Notify(opts)
+        if Loader.Destroyed then return end
+        fireToast(opts)
+    end
+
+    -- Root Wrapper (Outer ambient drop shadow + smooth drag)
+    local RootWrapper = create("Frame", {
+        Name = "KeyLoaderRoot",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = loaderSize,
+        BackgroundTransparency = 1,
+        Parent = ScreenGui,
+    })
+
+    addDropShadow(RootWrapper, 0.34, 54, 1)
+
+    local MainFrame = create("Frame", {
+        Name = "KeyLoaderWindow",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0,
+        ClipsDescendants = true, -- Strictly clips snow particles inside the rounded modal
+        ZIndex = 2,
+        Parent = RootWrapper,
+    })
+    addCorner(MainFrame, 18)
+    addGlassRim(MainFrame, 0.72, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.15)
+
+    -- Liquid Glass smoked dark slate gradient (#141923 -> #111827)
+    create("UIGradient", {
+        Rotation = 100,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 27, 40)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(17, 24, 39)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 21, 34)),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.18),
+            NumberSequenceKeypoint.new(0.6, 0.21),
+            NumberSequenceKeypoint.new(1, 0.24),
+        }),
+        Parent = MainFrame,
+    })
+
+    -- Subtle frosted glass grain
+    create("ImageLabel", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Image = ASSETS.NoiseLight,
+        ImageTransparency = 0.97,
+        ScaleType = Enum.ScaleType.Tile,
+        TileSize = UDim2.fromOffset(128, 128),
+        ZIndex = 2,
+        Parent = MainFrame,
+    })
+
+    -- Apple Liquid Glass top reflection sheen + 1px specular catchlight
+    addGlassSheen(MainFrame, 110, 0.925, 2, 18)
+    local SpecularLine = create("Frame", {
+        Size = UDim2.new(1, -36, 0, 1),
+        Position = UDim2.fromOffset(18, 0),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.68,
+        BorderSizePixel = 0,
+        ZIndex = 8,
+        Parent = MainFrame,
+    })
+    create("UIGradient", {
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.18, 0),
+            NumberSequenceKeypoint.new(0.82, 0),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Parent = SpecularLine,
+    })
+
+    ----------------------------------------------------------------------------
+    -- Subtle Animated Snow Layer (behind logo & form, clipped inside MainFrame)
+    ----------------------------------------------------------------------------
+    if useSnow then
+        local SnowLayer = create("Frame", {
+            Name = "SnowLayer",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ZIndex = 3,
+            Parent = MainFrame,
+        })
+
+        local modalW = loaderSize.X.Offset
+        local modalH = loaderSize.Y.Offset
+        local particles = {}
+        local snowColors = {
+            Color3.fromRGB(255, 255, 255),
+            Color3.fromRGB(224, 242, 254), -- #E0F2FE pale ice blue
+        }
+
+        for i = 1, snowCount do
+            local sz = math.random(2, 5)
+            local px = math.random() * modalW
+            local py = math.random() * modalH
+            local dot = create("Frame", {
+                Name = "Flake",
+                Size = UDim2.fromOffset(sz, sz),
+                Position = UDim2.fromOffset(px, py),
+                BackgroundColor3 = snowColors[(i % 2) + 1],
+                BackgroundTransparency = 0.35 + math.random() * 0.45, -- 0.35 .. 0.80 depth
+                BorderSizePixel = 0,
+                ZIndex = 3,
+                Parent = SnowLayer,
+            })
+            addCorner(dot, 99)
+
+            table.insert(particles, {
+                Frame = dot,
+                X = px,
+                Y = py,
+                Speed = 12 + math.random() * 24,
+                DriftAmp = 6 + math.random() * 14,
+                DriftFreq = 0.7 + math.random() * 1.1,
+                Phase = math.random() * math.pi * 2,
+                Age = math.random() * 10,
+            })
+        end
+
+        connect(RunService.RenderStepped, function(dt)
+            if Loader.Destroyed or not Loader.Visible then return end
+            for _, p in ipairs(particles) do
+                p.Age = p.Age + dt
+                p.Y = p.Y + p.Speed * dt
+                if p.Y > modalH + 8 then
+                    p.Y = -8
+                    p.X = math.random() * modalW
+                end
+                local drawX = p.X + math.sin(p.Age * p.DriftFreq + p.Phase) * p.DriftAmp
+                p.Frame.Position = UDim2.fromOffset(drawX, p.Y)
+            end
+        end)
+    end
+
+    ----------------------------------------------------------------------------
+    -- Smooth Dragging on the Modal (Mouse + Touch, Exponential Lerp)
+    ----------------------------------------------------------------------------
+    do
+        local dragging = false
+        local dragStart, startPos
+        local targetPos = RootWrapper.Position
+        local lerping = false
+
+        connect(MainFrame.InputBegan, function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                dragStart = input.Position
+                startPos = RootWrapper.Position
+                targetPos = startPos
+                lerping = true
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = false
+                    end
+                end)
+            end
+        end)
+
+        connect(UserInputService.InputChanged, function(input)
+            if not dragging then return end
+            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+                local delta = input.Position - dragStart
+                targetPos = UDim2.new(
+                    startPos.X.Scale,
+                    startPos.X.Offset + delta.X,
+                    startPos.Y.Scale,
+                    startPos.Y.Offset + delta.Y
+                )
+                lerping = true
+            end
+        end)
+
+        connect(RunService.RenderStepped, function(dt)
+            if not lerping or Loader.Destroyed then return end
+            local cur = RootWrapper.Position
+            local alpha = 1 - math.exp(-dt * 24)
+            local nx = cur.X.Offset + (targetPos.X.Offset - cur.X.Offset) * alpha
+            local ny = cur.Y.Offset + (targetPos.Y.Offset - cur.Y.Offset) * alpha
+            if not dragging and math.abs(targetPos.X.Offset - nx) < 0.25 and math.abs(targetPos.Y.Offset - ny) < 0.25 then
+                RootWrapper.Position = targetPos
+                lerping = false
+            else
+                RootWrapper.Position = UDim2.new(targetPos.X.Scale, nx, targetPos.Y.Scale, ny)
+            end
+        end)
+    end
+
+    ----------------------------------------------------------------------------
+    -- 2-Column Split Layout (42% Left Branding | 1px Divider | 58% Right Form)
+    ----------------------------------------------------------------------------
+    local LeftPane = create("Frame", {
+        Name = "BrandingPane",
+        Size = UDim2.new(0.42, 0, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(8, 12, 20),
+        BackgroundTransparency = 0.70,
+        BorderSizePixel = 0,
+        ZIndex = 4,
+        Parent = MainFrame,
+    })
+
+    -- Thin 1px vertical split divider
+    create("Frame", {
+        Name = "SplitDivider",
+        Position = UDim2.new(0.42, 0, 0, 0),
+        Size = UDim2.new(0, 1, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.88,
+        BorderSizePixel = 0,
+        ZIndex = 6,
+        Parent = MainFrame,
+    })
+
+    -- Left Column Branding Content
+    local LogoCard = create("Frame", {
+        Name = "LogoCard",
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 48),
+        Size = UDim2.fromOffset(96, 96),
+        BackgroundColor3 = Color3.fromRGB(8, 11, 19),
+        BackgroundTransparency = 0.04,
+        ClipsDescendants = true,
+        ZIndex = 5,
+        Parent = LeftPane,
+    })
+    addCorner(LogoCard, 20)
+    addGlassRim(LogoCard, 0.74, 0.88, Color3.fromRGB(165, 205, 255), Color3.fromRGB(80, 100, 130), 1)
+
+    create("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(118, 118),
+        BackgroundTransparency = 1,
+        Image = ASSETS.RadialGlow,
+        ImageColor3 = Theme.Accent,
+        ImageTransparency = 0.56,
+        ZIndex = 5,
+        Parent = LogoCard,
+    })
+
+    local defaultLogoAsset = "rbxthumb://type=Asset&id=92819816460079&w=150&h=150"
+    local logoSrc = (options.LogoImage == false) and nil or (options.LogoImage or defaultLogoAsset)
+
+    if logoSrc and #tostring(logoSrc) > 0 then
+        create("ImageLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(74, 74),
+            BackgroundTransparency = 1,
+            Image = resolveIconAsset(logoSrc),
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 6,
+            Parent = LogoCard,
+        })
+    else
+        local fb = create("TextLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontBold,
+            Text = options.LogoText or string.sub(titleText, 1, 1):upper(),
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            TextSize = 52,
+            ZIndex = 6,
+            Parent = LogoCard,
+        })
+        create("UIGradient", {
+            Rotation = 45,
+            Color = ColorSequence.new(Color3.fromRGB(140, 215, 255), Theme.Accent),
+            Parent = fb,
+        })
+    end
+
+    create("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 158),
+        Size = UDim2.new(1, -24, 0, 28),
+        BackgroundTransparency = 1,
+        FontFace = Theme.FontBold,
+        Text = titleText,
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 23,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 5,
+        Parent = LeftPane,
+    })
+
+    create("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 189),
+        Size = UDim2.new(1, -28, 0, 20),
+        BackgroundTransparency = 1,
+        FontFace = Theme.FontMedium,
+        Text = subtitleText,
+        TextColor3 = Color3.fromRGB(148, 163, 184),
+        TextSize = 12,
+        TextWrapped = true,
+        ZIndex = 5,
+        Parent = LeftPane,
+    })
+
+    create("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 1),
+        Position = UDim2.new(0.5, 0, 1, -18),
+        Size = UDim2.new(1, -20, 0, 18),
+        BackgroundTransparency = 1,
+        FontFace = Theme.FontMedium,
+        Text = footerPrefix .. "  ·  [" .. keyCodeToLabel(toggleKey) .. "] Hide",
+        TextColor3 = Color3.fromRGB(100, 116, 139), -- #64748B
+        TextSize = 11,
+        ZIndex = 5,
+        Parent = LeftPane,
+    })
+
+    ----------------------------------------------------------------------------
+    -- Right Column (58%) — Key Form
+    ----------------------------------------------------------------------------
+    local RightPane = create("Frame", {
+        Name = "FormPane",
+        Position = UDim2.new(0.42, 1, 0, 0),
+        Size = UDim2.new(0.58, -1, 1, 0),
+        BackgroundTransparency = 1,
+        ZIndex = 5,
+        Parent = MainFrame,
+    })
+
+    -- Minimalist top-right close button (×)
+    local CloseBtn = create("TextButton", {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -14, 0, 14),
+        Size = UDim2.fromOffset(26, 26),
+        BackgroundColor3 = Theme.SurfaceBg,
+        BackgroundTransparency = 1,
+        AutoButtonColor = false,
+        Text = "",
+        ZIndex = 7,
+        Parent = RightPane,
+    })
+    addCorner(CloseBtn, 7)
+    local closeIco, setCloseColor = createIcon("x", 15, Color3.fromRGB(148, 163, 184), CloseBtn, 7)
+    closeIco.AnchorPoint = Vector2.new(0.5, 0.5)
+    closeIco.Position = UDim2.fromScale(0.5, 0.5)
+
+    connect(CloseBtn.MouseEnter, function()
+        tween(CloseBtn, 0.12, { BackgroundTransparency = 0.90 })
+        setCloseColor(Color3.fromRGB(255, 255, 255), true)
+    end)
+    connect(CloseBtn.MouseLeave, function()
+        tween(CloseBtn, 0.12, { BackgroundTransparency = 1 })
+        setCloseColor(Color3.fromRGB(148, 163, 184), true)
+    end)
+
+    -- Form Stack Container
+    local FormBox = create("Frame", {
+        Name = "FormStack",
+        Position = UDim2.fromOffset(28, 52),
+        Size = UDim2.new(1, -56, 1, -72),
+        BackgroundTransparency = 1,
+        ZIndex = 5,
+        Parent = RightPane,
+    })
+
+    -- Label: Access key
+    create("TextLabel", {
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 18),
+        BackgroundTransparency = 1,
+        FontFace = Theme.FontSemiBold,
+        Text = "Access key",
+        TextColor3 = Color3.fromRGB(203, 213, 225), -- #CBD5E1
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+        Parent = FormBox,
+    })
+
+    -- Key TextBox Field (40px height, key-round icon left, divider + clipboard button right)
+    local InputShell = create("Frame", {
+        Name = "KeyInputShell",
+        Position = UDim2.fromOffset(0, 26),
+        Size = UDim2.new(1, 0, 0, 40),
+        BackgroundColor3 = Color3.fromRGB(22, 30, 44),
+        BackgroundTransparency = 0.44,
+        ZIndex = 6,
+        Parent = FormBox,
+    })
+    addCorner(InputShell, 10)
+    local inputStroke = addStroke(InputShell, Color3.fromRGB(255, 255, 255), 0.80, 1)
+
+    local keyIco, setKeyIcoColor = createIcon("key-round", 15, Color3.fromRGB(148, 163, 184), InputShell, 7)
+    keyIco.AnchorPoint = Vector2.new(0, 0.5)
+    keyIco.Position = UDim2.new(0, 13, 0.5, 0)
+
+    local KeyInput = create("TextBox", {
+        Position = UDim2.fromOffset(36, 0),
+        Size = UDim2.new(1, -82, 1, 0),
+        BackgroundTransparency = 1,
+        FontFace = Theme.FontMedium,
+        PlaceholderText = "Enter your key...",
+        PlaceholderColor3 = Color3.fromRGB(134, 148, 170),
+        Text = "",
+        TextColor3 = Theme.TextPrimary,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ClearTextOnFocus = false,
+        ZIndex = 7,
+        Parent = InputShell,
+    })
+
+    -- Vertical divider before clipboard paste button
+    create("Frame", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -40, 0.5, 0),
+        Size = UDim2.fromOffset(1, 22),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.84,
+        BorderSizePixel = 0,
+        ZIndex = 7,
+        Parent = InputShell,
+    })
+
+    local PasteBtn = create("TextButton", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -4, 0.5, 0),
+        Size = UDim2.fromOffset(32, 32),
+        BackgroundColor3 = Theme.SurfaceBg,
+        BackgroundTransparency = 1,
+        AutoButtonColor = false,
+        Text = "",
+        ZIndex = 7,
+        Parent = InputShell,
+    })
+    addCorner(PasteBtn, 7)
+    local clipIco, setClipColor = createIcon("clipboard", 15, Color3.fromRGB(168, 180, 198), PasteBtn, 7)
+    clipIco.AnchorPoint = Vector2.new(0.5, 0.5)
+    clipIco.Position = UDim2.fromScale(0.5, 0.5)
+
+    connect(PasteBtn.MouseEnter, function()
+        tween(PasteBtn, 0.12, { BackgroundTransparency = 0.90 })
+        setClipColor(Color3.fromRGB(255, 255, 255), true)
+    end)
+    connect(PasteBtn.MouseLeave, function()
+        tween(PasteBtn, 0.12, { BackgroundTransparency = 1 })
+        setClipColor(Color3.fromRGB(168, 180, 198), true)
+    end)
+    connect(PasteBtn.MouseButton1Click, function()
+        local pasted = readFromClipboard()
+        if pasted and #pasted > 0 then
+            KeyInput.Text = pasted:gsub("^%s+", ""):gsub("%s+$", "")
+            Loader:Notify({ Text = "Key pasted from clipboard", Type = "info", Duration = 2 })
+        else
+            KeyInput:CaptureFocus()
+            Loader:Notify({ Text = "Press Ctrl+V to paste your key", Type = "info", Duration = 2.2 })
+        end
+    end)
+
+    connect(KeyInput.Focused, function()
+        tween(inputStroke, 0.14, { Color = Theme.Accent, Transparency = 0.20 })
+        setKeyIcoColor(Theme.AccentBright, true)
+    end)
+    connect(KeyInput.FocusLost, function()
+        tween(inputStroke, 0.14, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.80 })
+        setKeyIcoColor(Color3.fromRGB(148, 163, 184), true)
+    end)
+
+    -- Pre-fill remembered key if saved on disk
+    local keyFilePath = configFolder .. "/" .. saveKeyFile
+    local savedKey = fsRead(keyFilePath)
+    if savedKey and #savedKey > 0 then
+        KeyInput.Text = savedKey:gsub("^%s+", ""):gsub("%s+$", "")
+    end
+
+    -- Remember key Toggle Row (reusing exact 36x20 hub switch style)
+    local RememberRow = create("Frame", {
+        Position = UDim2.fromOffset(0, 78),
+        Size = UDim2.new(1, 0, 0, 24),
+        BackgroundTransparency = 1,
+        ZIndex = 6,
+        Parent = FormBox,
+    })
+
+    local remSwitchWrap = create("Frame", {
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 0, 0.5, 0),
+        Size = UDim2.fromOffset(36, 20),
+        BackgroundTransparency = 1,
+        ZIndex = 6,
+        Parent = RememberRow,
+    })
+    local remGlow = create("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(44, 26),
+        BackgroundTransparency = 1,
+        Image = ASSETS.RadialGlow,
+        ImageColor3 = Theme.Accent,
+        ImageTransparency = Loader.Remember and 0.72 or 1,
+        ZIndex = 5,
+        Parent = remSwitchWrap,
+    })
+    local remBtn = create("TextButton", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Loader.Remember and Color3.fromRGB(255, 255, 255) or Theme.ToggleOffBg,
+        BackgroundTransparency = Loader.Remember and 0 or 0.30,
+        AutoButtonColor = false,
+        Text = "",
+        ZIndex = 7,
+        Parent = remSwitchWrap,
+    })
+    addCorner(remBtn, 99)
+    local remGrad = create("UIGradient", {
+        Color = ColorSequence.new(Theme.AccentDeep, Theme.Accent),
+        Enabled = Loader.Remember,
+        Parent = remBtn,
+    })
+    local remStroke = addStroke(remBtn, Loader.Remember and Theme.AccentBright or Theme.Border, Loader.Remember and 0.45 or 0.78, 1)
+
+    local remKnob = create("Frame", {
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = Loader.Remember and UDim2.new(1, -17.5, 0.5, 0) or UDim2.new(0, 2.5, 0.5, 0),
+        Size = UDim2.fromOffset(15, 15),
+        BackgroundColor3 = Loader.Remember and Theme.ToggleOnKnob or Theme.ToggleOffKnob,
+        BorderSizePixel = 0,
+        ZIndex = 8,
+        Parent = remBtn,
+    })
+    create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = remKnob })
+    addCorner(remKnob, 99)
+
+    local remTextBtn = create("TextButton", {
+        Position = UDim2.fromOffset(46, 0),
+        Size = UDim2.new(1, -46, 1, 0),
+        BackgroundTransparency = 1,
+        FontFace = Theme.FontSemiBold,
+        Text = "Remember key",
+        TextColor3 = Theme.TextPrimary,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 6,
+        Parent = RememberRow,
+    })
+
+    local function toggleRemember()
+        Loader.Remember = not Loader.Remember
+        remGrad.Enabled = Loader.Remember
+        tween(remBtn, 0.16, {
+            BackgroundColor3 = Loader.Remember and Color3.fromRGB(255, 255, 255) or Theme.ToggleOffBg,
+            BackgroundTransparency = Loader.Remember and 0 or 0.30,
+        })
+        tween(remGlow, 0.18, { ImageTransparency = Loader.Remember and 0.72 or 1 })
+        tween(remStroke, 0.16, {
+            Color = Loader.Remember and Theme.AccentBright or Theme.Border,
+            Transparency = Loader.Remember and 0.45 or 0.78,
+        })
+        tween(remKnob, 0.18, {
+            Position = Loader.Remember and UDim2.new(1, -17.5, 0.5, 0) or UDim2.new(0, 2.5, 0.5, 0),
+            BackgroundColor3 = Loader.Remember and Theme.ToggleOnKnob or Theme.ToggleOffKnob,
+        }, Enum.EasingStyle.Quint)
+    end
+    connect(remBtn.MouseButton1Click, toggleRemember)
+    connect(remTextBtn.MouseButton1Click, toggleRemember)
+
+    -- Primary CTA Button: Verify key → (40px height, electric blue gradient, white label + arrow)
+    local VerifyBtn = create("TextButton", {
+        Name = "VerifyButton",
+        Position = UDim2.fromOffset(0, 118),
+        Size = UDim2.new(1, 0, 0, 40),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.02,
+        AutoButtonColor = false,
+        Text = "",
+        ZIndex = 6,
+        Parent = FormBox,
+    })
+    addCorner(VerifyBtn, 10)
+    create("UIGradient", {
+        Color = ColorSequence.new(Theme.AccentDeep, Theme.Accent),
+        Parent = VerifyBtn,
+    })
+    addStroke(VerifyBtn, Theme.AccentBright, 0.40, 1)
+
+    local verifyInner = create("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        ZIndex = 7,
+        Parent = VerifyBtn,
+    })
+    create("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 7),
+        Parent = verifyInner,
+    })
+
+    local verifyLbl = create("TextLabel", {
+        LayoutOrder = 1,
+        Size = UDim2.fromOffset(0, 20),
+        AutomaticSize = Enum.AutomaticSize.X,
+        BackgroundTransparency = 1,
+        FontFace = Theme.FontBold,
+        Text = "Verify key",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 14,
+        ZIndex = 8,
+        Parent = verifyInner,
+    })
+
+    local verifyIcoWrap = create("Frame", {
+        LayoutOrder = 2,
+        Size = UDim2.fromOffset(15, 15),
+        BackgroundTransparency = 1,
+        ZIndex = 8,
+        Parent = verifyInner,
+    })
+    local verifyIco = createIcon("arrow-right", 15, Color3.fromRGB(255, 255, 255), verifyIcoWrap, 8)
+    verifyIco.AnchorPoint = Vector2.new(0.5, 0.5)
+    verifyIco.Position = UDim2.fromScale(0.5, 0.5)
+
+    connect(VerifyBtn.MouseEnter, function()
+        if not Loader.Verifying then
+            tween(VerifyBtn, 0.12, { BackgroundTransparency = 0 })
+        end
+    end)
+    connect(VerifyBtn.MouseLeave, function()
+        tween(VerifyBtn, 0.12, { BackgroundTransparency = 0.02 })
+    end)
+
+    -- 2 Secondary Buttons (50% / 50%, 10px gap, 38px height): Get key ↗ | Discord
+    local SecondaryRow = create("Frame", {
+        Position = UDim2.fromOffset(0, 170),
+        Size = UDim2.new(1, 0, 0, 38),
+        BackgroundTransparency = 1,
+        ZIndex = 6,
+        Parent = FormBox,
+    })
+
+    local function makeSecondaryBtn(posXScale, posXOff, text, iconName, iconFirst, onClick)
+        local btn = create("TextButton", {
+            Position = UDim2.new(posXScale, posXOff, 0, 0),
+            Size = UDim2.new(0.5, -5, 1, 0),
+            BackgroundColor3 = Theme.SurfaceBg,
+            BackgroundTransparency = 0.92,
+            AutoButtonColor = false,
+            Text = "",
+            ZIndex = 6,
+            Parent = SecondaryRow,
+        })
+        addCorner(btn, 10)
+        local st = addGlassRim(btn, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+
+        local inner = create("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ZIndex = 7,
+            Parent = btn,
+        })
+        create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 6),
+            Parent = inner,
+        })
+
+        local lbl = create("TextLabel", {
+            LayoutOrder = iconFirst and 2 or 1,
+            Size = UDim2.fromOffset(0, 20),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontSemiBold,
+            Text = text,
+            TextColor3 = Theme.TextPrimary,
+            TextSize = 13,
+            ZIndex = 8,
+            Parent = inner,
+        })
+
+        local ico = createIcon(iconName, iconFirst and 15 or 14, Color3.fromRGB(241, 245, 249), inner, 8)
+        ico.LayoutOrder = iconFirst and 1 or 2
+
+        connect(btn.MouseEnter, function()
+            tween(btn, 0.12, { BackgroundTransparency = 0.86 })
+            tween(st, 0.12, { Color = Theme.WindowBorderTop })
+        end)
+        connect(btn.MouseLeave, function()
+            tween(btn, 0.12, { BackgroundTransparency = 0.92 })
+            tween(st, 0.12, { Color = Color3.fromRGB(255, 255, 255) })
+        end)
+        connect(btn.MouseButton1Click, onClick)
+        return btn, lbl
+    end
+
+    makeSecondaryBtn(0, 0, "Get key", "arrow-up-right", false, function()
+        if type(options.OnGetKey) == "function" then
+            safeCallback(options.OnGetKey, getKeyUrl)
+        else
+            copyToClipboard(getKeyUrl)
+        end
+        Loader:Notify({ Text = "Key link copied to clipboard", Type = "info", Duration = 2.6 })
+    end)
+
+    makeSecondaryBtn(0.5, 5, "Discord", "discord", true, function()
+        if type(options.OnDiscord) == "function" then
+            safeCallback(options.OnDiscord, discordUrl)
+        else
+            copyToClipboard(discordUrl)
+        end
+        Loader:Notify({ Text = "Discord link copied to clipboard", Type = "info", Duration = 2.6 })
+    end)
+
+    ----------------------------------------------------------------------------
+    -- Visibility, Open/Close Animations & Horizontal Shake on Error
+    ----------------------------------------------------------------------------
+    local UIScale = create("UIScale", {
+        Scale = 0.94,
+        Parent = RootWrapper,
+    })
+    tween(UIScale, 0.28, { Scale = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+    function Loader:SetVisible(state)
+        if Loader.Destroyed then return end
+        Loader.Visible = state
+        BlurCtrl:SetActive(state)
+        if state then
+            RootWrapper.Visible = true
+            UIScale.Scale = 0.94
+            tween(UIScale, 0.24, { Scale = 1 }, Enum.EasingStyle.Quint)
+        else
+            tween(UIScale, 0.16, { Scale = 0.94 }, Enum.EasingStyle.Quad)
+            task.delay(0.16, function()
+                if not Loader.Visible and RootWrapper then
+                    RootWrapper.Visible = false
+                end
+            end)
+        end
+    end
+
+    function Loader:Close(keepBlurForHub)
+        if Loader.Destroyed then return end
+        Loader.Destroyed = true
+        for _, c in ipairs(Loader.Connections) do
+            pcall(function() c:Disconnect() end)
+        end
+        Loader.Connections = {}
+        if not keepBlurForHub then
+            BlurCtrl:Destroy()
+        end
+        tween(UIScale, 0.20, { Scale = 0.94 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        task.delay(0.21, function()
+            if ScreenGui and ScreenGui.Parent then
+                ScreenGui:Destroy()
+            end
+        end)
+    end
+
+    connect(CloseBtn.MouseButton1Click, function()
+        Loader:Close(false)
+    end)
+
+    -- [Insert] key hides/shows the key loader just like the main hub
+    connect(UserInputService.InputBegan, function(input)
+        if Loader.Destroyed or UserInputService:GetFocusedTextBox() then return end
+        if input.KeyCode == toggleKey then
+            Loader:SetVisible(not Loader.Visible)
+        end
+    end)
+
+    local function shakeInputError(errMsg)
+        tween(inputStroke, 0.12, { Color = Theme.Danger, Transparency = 0.10 })
+        setKeyIcoColor(Theme.Danger, true)
+        Loader:Notify({ Text = errMsg or "Invalid access key", Type = "error", Duration = 2.8 })
+
+        task.spawn(function()
+            local offsets = { -8, 8, -6, 5, -2, 0 }
+            for _, dx in ipairs(offsets) do
+                if not InputShell or not InputShell.Parent then break end
+                tween(InputShell, 0.045, { Position = UDim2.fromOffset(dx, 26) }, Enum.EasingStyle.Quad)
+                task.wait(0.048)
+            end
+            task.wait(0.8)
+            if InputShell and InputShell.Parent and not KeyInput:IsFocused() then
+                tween(inputStroke, 0.20, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.80 })
+                setKeyIcoColor(Color3.fromRGB(148, 163, 184), true)
+            end
+        end)
+    end
+
+    local spinConn = nil
+    local function setLoadingState(loading)
+        Loader.Verifying = loading
+        if loading then
+            verifyLbl.Text = "Verifying..."
+            verifyIco.Image = resolveIconAsset("loader-2")
+            verifyIco.Rotation = 0
+            if spinConn then spinConn:Disconnect() end
+            spinConn = RunService.RenderStepped:Connect(function(dt)
+                if not verifyIco or not verifyIco.Parent then
+                    if spinConn then spinConn:Disconnect() end
+                    return
+                end
+                verifyIco.Rotation = (verifyIco.Rotation + dt * 360) % 360
+            end)
+            table.insert(Loader.Connections, spinConn)
+        else
+            if spinConn then spinConn:Disconnect(); spinConn = nil end
+            verifyLbl.Text = "Verify key"
+            verifyIco.Image = resolveIconAsset("arrow-right")
+            verifyIco.Rotation = 0
+        end
+    end
+
+    local function runVerification()
+        if Loader.Verifying or Loader.Destroyed then return end
+        local rawKey = (KeyInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if #rawKey == 0 then
+            shakeInputError("Please enter an access key")
+            return
+        end
+
+        setLoadingState(true)
+        task.spawn(function()
+            local valid = false
+            local infoOrErr = nil
+
+            if type(options.Verify) == "function" then
+                local ok, res, extra = pcall(options.Verify, rawKey)
+                if ok then
+                    valid = res == true
+                    infoOrErr = extra
+                else
+                    valid = false
+                    infoOrErr = "Verification error"
+                    warn("[GlassUI KeyLoader Verify Error] " .. tostring(res))
+                end
+            elseif type(options.ValidKeys) == "table" then
+                task.wait(0.35)
+                for _, k in ipairs(options.ValidKeys) do
+                    if k == rawKey then
+                        valid = true
+                        break
+                    end
+                end
+            else
+                task.wait(0.35)
+                valid = true
+            end
+
+            if Loader.Destroyed then return end
+
+            if valid then
+                if Loader.Remember then
+                    fsEnsureFolder(configFolder)
+                    fsWrite(keyFilePath, rawKey)
+                else
+                    fsDelete(keyFilePath)
+                end
+
+                setLoadingState(false)
+                Loader:Close(true)
+                task.delay(0.22, function()
+                    safeCallback(options.OnSuccess, rawKey, type(infoOrErr) == "table" and infoOrErr or {})
+                end)
+            else
+                setLoadingState(false)
+                shakeInputError(type(infoOrErr) == "string" and infoOrErr or "Invalid access key")
+            end
+        end)
+    end
+
+    connect(VerifyBtn.MouseButton1Click, runVerification)
+    connect(KeyInput.FocusLost, function(enterPressed)
+        if enterPressed then
+            runVerification()
+        end
+    end)
+
+    return Loader
 end
 
 return GlassUI
