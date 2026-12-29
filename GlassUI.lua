@@ -24,9 +24,17 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "3.0.1",
+    Version = "4.0.0",
     Windows = {},
 }
+
+local function getGlobalRegistry()
+    local env = (type(getgenv) == "function" and getgenv()) or _G
+    if type(env._GlassUI_ActiveWindows) ~= "table" then
+        env._GlassUI_ActiveWindows = {}
+    end
+    return env._GlassUI_ActiveWindows
+end
 
 --------------------------------------------------------------------------------
 -- Verified Lucide Vector Icons (Official Roblox Lucide Pack)
@@ -831,8 +839,26 @@ function GlassUI:CreateWindow(options)
     end
     local displayName     = options.UserName or (LocalPlayer and LocalPlayer.Name) or "Player"
     local guiName         = "GlassUI_" .. titleText:gsub("%s+", "_")
+    local perGameConfig   = options.PerGameConfig ~= false
+    local autoLoadConfig  = options.AutoLoad == true
+    local floatingBtnMode = options.FloatingButton -- nil / "Auto" / true / false
+    if floatingBtnMode == nil then floatingBtnMode = "Auto" end
 
-    -- Clean up previous window of the same name on re-execution
+    local placeIdStr = "Universal"
+    pcall(function()
+        if game.PlaceId and game.PlaceId > 0 then
+            placeIdStr = tostring(game.PlaceId)
+        end
+    end)
+    local activeConfigDir = perGameConfig and (configFolder .. "/" .. placeIdStr) or configFolder
+
+    -- Cleanly unload any previous live Window of the same name (loops, connections, AFK screen, blur, GUI)
+    local registry = getGlobalRegistry()
+    if registry[guiName] and type(registry[guiName].Unload) == "function" then
+        pcall(function() registry[guiName]:Unload() end)
+        registry[guiName] = nil
+    end
+
     local guiParent = getGuiParent()
     local existing = guiParent:FindFirstChild(guiName)
     if existing then
@@ -871,6 +897,8 @@ function GlassUI:CreateWindow(options)
         Tabs = {},
         ActiveTab = nil,
         Connections = {},
+        MaidTasks = {},
+        Loops = {},
         Visible = true,
         Minimized = false,
         Pinned = false,
@@ -879,12 +907,16 @@ function GlassUI:CreateWindow(options)
         Profiles = {},
         MemoryProfiles = {},
         ConfigFolder = configFolder,
+        ConfigDir = activeConfigDir,
+        PlaceId = placeIdStr,
         ToggleKey = toggleKey,
         IsPremium = isPremium,
         KeyExpiresAt = keyExpiresAt,
+        AfkEnabled = false,
         _activeDropdownClose = nil,
         _listeningKeybind = false,
     }
+    registry[guiName] = Window
 
     local function connect(signal, fn)
         local conn = signal:Connect(fn)
@@ -892,7 +924,160 @@ function GlassUI:CreateWindow(options)
         return conn
     end
 
-    -- Initialize profile list
+    -- Maid / Lifecycle Helpers
+    function Window:GiveConnection(conn)
+        if conn then
+            table.insert(Window.Connections, conn)
+        end
+        return conn
+    end
+    Window.AddConnection = Window.GiveConnection
+
+    function Window:GiveTask(taskObj)
+        if taskObj ~= nil then
+            table.insert(Window.MaidTasks, taskObj)
+        end
+        return taskObj
+    end
+
+    -- Global Flag Registry (Hub.Flags.MyFlag.Value, :Get(), :Set(...), :OnChanged(fn))
+    local function registerFlag(flagName, handle)
+        if not flagName or #tostring(flagName) == 0 then return end
+        handle.Flag = flagName
+        handle._listeners = handle._listeners or {}
+        if not handle.OnChanged then
+            function handle:OnChanged(fn)
+                if type(fn) == "function" then
+                    table.insert(self._listeners, fn)
+                end
+                return self
+            end
+        end
+        function handle:_emit(val)
+            self.Value = val
+            for _, fn in ipairs(self._listeners) do
+                safeCallback(fn, val)
+            end
+        end
+        Window.Flags[flagName] = handle
+        Window.Controls[flagName] = handle
+    end
+
+    function Window:GetFlag(flagName)
+        local f = Window.Flags[flagName]
+        return f and f.Value or nil
+    end
+
+    -- Managed Loops (Hub:BindLoop(flag, delayOrFlag, fn))
+    function Window:BindLoop(flagName, delayOrFlag, loopFn, loopOpts)
+        loopOpts = loopOpts or {}
+        if type(delayOrFlag) == "function" and loopFn == nil then
+            loopFn = delayOrFlag
+            delayOrFlag = 0.1
+        end
+
+        local loopState = {
+            Flag = flagName,
+            Delay = delayOrFlag,
+            Fn = loopFn,
+            Token = 0,
+            Running = false,
+            OnStart = loopOpts.OnStart,
+            OnStop = loopOpts.OnStop,
+            ErrorHandler = loopOpts.ErrorHandler,
+        }
+        table.insert(Window.Loops, loopState)
+
+        local function resolveDelay()
+            local d = loopState.Delay
+            if type(d) == "string" then
+                local f = Window.Flags[d]
+                d = f and tonumber(f.Value) or 0.1
+            elseif type(d) == "function" then
+                local ok, res = pcall(d)
+                d = ok and tonumber(res) or 0.1
+            end
+            return tonumber(d) or 0
+        end
+
+        local function stopLoop()
+            if not loopState.Running then return end
+            loopState.Running = false
+            loopState.Token = loopState.Token + 1
+            if loopState.OnStop then safeCallback(loopState.OnStop) end
+        end
+
+        local function startLoop()
+            if Window.Destroyed or loopState.Running then return end
+            loopState.Running = true
+            loopState.Token = loopState.Token + 1
+            local myToken = loopState.Token
+            if loopState.OnStart then safeCallback(loopState.OnStart) end
+
+            task.spawn(function()
+                local lastStep = os.clock()
+                while not Window.Destroyed and loopState.Running and loopState.Token == myToken do
+                    local flagObj = Window.Flags[flagName]
+                    if flagObj and not flagObj.Value then
+                        break
+                    end
+                    local now = os.clock()
+                    local dt = now - lastStep
+                    lastStep = now
+
+                    local ok, err = pcall(loopState.Fn, dt, stopLoop)
+                    if not ok then
+                        if loopState.ErrorHandler then
+                            safeCallback(loopState.ErrorHandler, err)
+                        else
+                            warn("[GlassUI ManagedLoop '" .. tostring(flagName) .. "'] " .. tostring(err))
+                        end
+                    end
+
+                    if Window.Destroyed or not loopState.Running or loopState.Token ~= myToken then
+                        break
+                    end
+                    local waitTime = resolveDelay()
+                    if waitTime <= 0 then
+                        RunService.Heartbeat:Wait()
+                    else
+                        task.wait(waitTime)
+                    end
+                end
+                if loopState.Token == myToken and loopState.Running then
+                    loopState.Running = false
+                    if loopState.OnStop then safeCallback(loopState.OnStop) end
+                end
+            end)
+        end
+
+        loopState.Stop = stopLoop
+        loopState.Start = startLoop
+
+        local function attachToFlag(flagObj)
+            flagObj:OnChanged(function(state)
+                if state then startLoop() else stopLoop() end
+            end)
+            if flagObj.Value == true then
+                startLoop()
+            end
+        end
+
+        local existingFlag = Window.Flags[flagName]
+        if existingFlag then
+            attachToFlag(existingFlag)
+        else
+            task.defer(function()
+                if not Window.Destroyed and Window.Flags[flagName] then
+                    attachToFlag(Window.Flags[flagName])
+                end
+            end)
+        end
+
+        return loopState
+    end
+
+    -- Initialize per-game profile list
     local profileSet = {}
     for _, name in ipairs(initialProfiles) do
         if not profileSet[name] then
@@ -901,7 +1086,10 @@ function GlassUI:CreateWindow(options)
         end
     end
     fsEnsureFolder(configFolder)
-    for _, diskName in ipairs(fsListJson(configFolder)) do
+    if perGameConfig then
+        fsEnsureFolder(activeConfigDir)
+    end
+    for _, diskName in ipairs(fsListJson(activeConfigDir)) do
         if not profileSet[diskName] then
             profileSet[diskName] = true
             table.insert(Window.Profiles, diskName)
@@ -1377,8 +1565,8 @@ function GlassUI:CreateWindow(options)
         Parent = Header,
     })
 
-    -- Overlay Dropdown Menu (deep dark #0F172A backing so nothing bleeds through)
-    local function openOverlayMenu(anchorObj, items, selectedLookup, onPick, multi, widthOverride, onClosed)
+    -- Overlay Dropdown Menu (supports Searchable = true + deep opaque #0D1423 backing)
+    local function openOverlayMenu(anchorObj, items, selectedLookup, onPick, multi, widthOverride, onClosed, searchable)
         if Window._activeDropdownAnchor == anchorObj then
             closeActiveDropdown()
             return false
@@ -1390,10 +1578,11 @@ function GlassUI:CreateWindow(options)
         local absSize = anchorObj.AbsoluteSize
         local overlayPos = OverlayLayer.AbsolutePosition
         local vpSize = OverlayLayer.AbsoluteSize
-        local menuWidth = math.max(widthOverride or absSize.X, 140)
-        local maxVisible = math.min(#items, 6)
+        local menuWidth = math.max(widthOverride or absSize.X, searchable and 172 or 140)
+        local maxVisible = math.min(math.max(#items, 1), 6)
         local itemH = 29
-        local listH = maxVisible * (itemH + 2) + 12
+        local searchBarH = searchable and 36 or 0
+        local listH = searchBarH + maxVisible * (itemH + 2) + 12
 
         local relX = absPos.X - overlayPos.X
         local relY = absPos.Y - overlayPos.Y
@@ -1418,8 +1607,8 @@ function GlassUI:CreateWindow(options)
         local menu = create("Frame", {
             Name = "DropdownMenu",
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.fromRGB(13, 20, 35), -- Rich deep #0D1423
-            BackgroundTransparency = 0.05,
+            BackgroundColor3 = Color3.fromRGB(13, 20, 35),
+            BackgroundTransparency = 0.04,
             ClipsDescendants = true,
             ZIndex = 205,
             Parent = menuWrap,
@@ -1427,8 +1616,43 @@ function GlassUI:CreateWindow(options)
         addCorner(menu, 10)
         addGlassRim(menu, 0.68, 0.80, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
 
+        local filterBox
+        if searchable then
+            local sWrap = create("Frame", {
+                Position = UDim2.fromOffset(6, 6),
+                Size = UDim2.new(1, -12, 0, 26),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                BackgroundTransparency = 0.93,
+                ZIndex = 206,
+                Parent = menu,
+            })
+            addCorner(sWrap, 6)
+            addStroke(sWrap, Theme.Border, 0.82, 1)
+
+            local sIco = createIcon("search", 12, Theme.TextMuted, sWrap, 207)
+            sIco.AnchorPoint = Vector2.new(0, 0.5)
+            sIco.Position = UDim2.new(0, 8, 0.5, 0)
+
+            filterBox = create("TextBox", {
+                Position = UDim2.fromOffset(25, 0),
+                Size = UDim2.new(1, -30, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontRegular,
+                PlaceholderText = "Search...",
+                PlaceholderColor3 = Theme.TextMuted,
+                Text = "",
+                TextColor3 = Theme.TextPrimary,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ClearTextOnFocus = false,
+                ZIndex = 207,
+                Parent = sWrap,
+            })
+        end
+
         local scroll = create("ScrollingFrame", {
-            Size = UDim2.fromScale(1, 1),
+            Position = UDim2.fromOffset(0, searchBarH),
+            Size = UDim2.new(1, 0, 1, -searchBarH),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 3,
@@ -1486,7 +1710,7 @@ function GlassUI:CreateWindow(options)
             checkIcon.Position = UDim2.new(1, -8, 0.5, 0)
             checkIcon.Visible = false
 
-            table.insert(rowRefs, { value = optVal, bg = row, label = lbl, check = checkIcon })
+            table.insert(rowRefs, { value = optVal, lower = tostring(optVal):lower(), bg = row, label = lbl, check = checkIcon })
 
             connect(row.MouseEnter, function()
                 if not selectedLookup(optVal) then
@@ -1504,6 +1728,19 @@ function GlassUI:CreateWindow(options)
             end)
         end
 
+        if filterBox then
+            connect(filterBox:GetPropertyChangedSignal("Text"), function()
+                local q = filterBox.Text:gsub("^%s+", ""):gsub("%s+$", ""):lower()
+                local visibleCount = 0
+                for _, r in ipairs(rowRefs) do
+                    local match = (q == "") or (r.lower:find(q, 1, true) ~= nil)
+                    r.bg.Visible = match
+                    if match then visibleCount = visibleCount + 1 end
+                end
+                scroll.CanvasSize = UDim2.fromOffset(0, visibleCount * (itemH + 2) + 12)
+            end)
+        end
+
         refreshChecks()
         tween(menuWrap, 0.16, { Position = UDim2.fromOffset(posX, posY) }, Enum.EasingStyle.Quint)
 
@@ -1514,27 +1751,127 @@ function GlassUI:CreateWindow(options)
         return true
     end
 
-    -- Config Save / Load API
-    function Window:SaveConfig(profileName)
+    -- Floating Liquid Glass Popover Host (for Toggle ⚙ Sub-Settings)
+    local function openOverlayPopover(anchorObj, title, buildContentFn, widthOverride, onClosed)
+        if Window._activeDropdownAnchor == anchorObj then
+            closeActiveDropdown()
+            return false
+        end
+        closeActiveDropdown()
+        Window._activeDropdownAnchor = anchorObj
+
+        local absPos = anchorObj.AbsolutePosition
+        local absSize = anchorObj.AbsoluteSize
+        local overlayPos = OverlayLayer.AbsolutePosition
+        local vpSize = OverlayLayer.AbsoluteSize
+        local popWidth = widthOverride or 236
+
+        OverlayBlocker.Visible = true
+
+        local relX = absPos.X - overlayPos.X
+        local relY = absPos.Y - overlayPos.Y
+        local posX = math.clamp(relX + absSize.X - popWidth, 8, math.max(8, vpSize.X - popWidth - 8))
+        local posY = relY + absSize.Y + 6
+
+        local popWrap = create("Frame", {
+            Name = "PopoverWrap",
+            Position = UDim2.fromOffset(posX, posY - 5),
+            Size = UDim2.fromOffset(popWidth, 40),
+            BackgroundTransparency = 1,
+            ZIndex = 204,
+            Parent = OverlayLayer,
+        })
+        local popShadow = addDropShadow(popWrap, 0.28, 30, 204)
+
+        local pop = create("Frame", {
+            Name = "PopoverCard",
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = Color3.fromRGB(13, 20, 35),
+            BackgroundTransparency = 0.04,
+            ClipsDescendants = true,
+            ZIndex = 205,
+            Parent = popWrap,
+        })
+        addCorner(pop, 11)
+        addGlassRim(pop, 0.68, 0.80, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+        addPadding(pop, 10, 12, 12, 12)
+
+        create("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 7),
+            Parent = pop,
+        })
+
+        create("TextLabel", {
+            LayoutOrder = 0,
+            Size = UDim2.new(1, 0, 0, 15),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontSemiBold,
+            Text = tostring(title or "SETTINGS"):upper(),
+            TextColor3 = Theme.TextSection,
+            TextSize = 10,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 206,
+            Parent = pop,
+        })
+
+        buildContentFn(pop)
+
+        local function syncPopSize()
+            local h = math.max(44, math.ceil(pop.AbsoluteSize.Y))
+            popWrap.Size = UDim2.fromOffset(popWidth, h)
+            popShadow.Size = UDim2.new(1, 60, 1, 60)
+            local clampedY = posY
+            if clampedY + h > vpSize.Y - 12 then
+                clampedY = math.max(8, relY - h - 6)
+            end
+            popWrap.Position = UDim2.fromOffset(posX, clampedY)
+        end
+        connect(pop:GetPropertyChangedSignal("AbsoluteSize"), syncPopSize)
+        task.defer(syncPopSize)
+
+        tween(popWrap, 0.16, { Position = UDim2.fromOffset(posX, posY) }, Enum.EasingStyle.Quint)
+
+        Window._activeDropdownClose = function()
+            if popWrap and popWrap.Parent then popWrap:Destroy() end
+            if onClosed then onClosed() end
+        end
+        return true
+    end
+
+    -- Per-Game ConfigManager Save / Load / AutoLoad API (serialized by game.PlaceId)
+    local ProfileValueLabel -- forward declared for LoadConfig label sync
+    function Window:SaveConfig(profileName, silent)
         profileName = profileName or Window.CurrentProfile
+        Window.CurrentProfile = profileName
         local data = {}
         for flag, ctrl in pairs(Window.Controls) do
             if ctrl.Serialize then data[flag] = ctrl:Serialize() end
         end
         Window.MemoryProfiles[profileName] = data
         fsEnsureFolder(Window.ConfigFolder)
+        fsEnsureFolder(Window.ConfigDir)
         local ok, encoded = pcall(HttpService.JSONEncode, HttpService, data)
         if ok then
-            fsWrite(Window.ConfigFolder .. "/" .. profileName .. ".json", encoded)
+            fsWrite(Window.ConfigDir .. "/" .. profileName .. ".json", encoded)
+            fsWrite(Window.ConfigDir .. "/_autoload.txt", profileName)
         end
-        Window:Notify({ Text = "Saved profile: " .. profileName, Type = "success", Duration = 2.4 })
+        if not table.find(Window.Profiles, profileName) then
+            table.insert(Window.Profiles, profileName)
+        end
+        if ProfileValueLabel then ProfileValueLabel.Text = profileName end
+        if not silent then
+            Window:Notify({ Text = "Saved profile: " .. profileName, Type = "success", Duration = 2.4 })
+        end
     end
 
-    function Window:LoadConfig(profileName)
+    function Window:LoadConfig(profileName, silent)
         profileName = profileName or Window.CurrentProfile
         Window.CurrentProfile = profileName
+        if ProfileValueLabel then ProfileValueLabel.Text = profileName end
         local data = nil
-        local raw = fsRead(Window.ConfigFolder .. "/" .. profileName .. ".json")
+        local raw = fsRead(Window.ConfigDir .. "/" .. profileName .. ".json")
         if raw then
             local ok, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
             if ok and type(decoded) == "table" then data = decoded end
@@ -1547,12 +1884,55 @@ function GlassUI:CreateWindow(options)
                     pcall(function() ctrl:Deserialize(val) end)
                 end
             end
+            fsEnsureFolder(Window.ConfigDir)
+            fsWrite(Window.ConfigDir .. "/_autoload.txt", profileName)
         end
-        Window:Notify({ Text = "Loaded profile: " .. profileName, Type = "info", Duration = 2.2 })
+        if not silent then
+            Window:Notify({ Text = "Loaded profile: " .. profileName, Type = "info", Duration = 2.2 })
+        end
+    end
+
+    function Window:CreateProfile(profileName)
+        if type(profileName) ~= "string" or #profileName == 0 then return end
+        if not table.find(Window.Profiles, profileName) then
+            table.insert(Window.Profiles, profileName)
+        end
+        Window:SaveConfig(profileName)
+    end
+
+    function Window:DeleteProfile(profileName)
+        if type(profileName) ~= "string" or #profileName == 0 then return end
+        Window.MemoryProfiles[profileName] = nil
+        fsDelete(Window.ConfigDir .. "/" .. profileName .. ".json")
+        local idx = table.find(Window.Profiles, profileName)
+        if idx and #Window.Profiles > 1 then
+            table.remove(Window.Profiles, idx)
+        end
+        Window:Notify({ Text = "Deleted profile: " .. profileName, Type = "warning", Duration = 2.2 })
+    end
+
+    function Window:AutoLoadConfig()
+        local last = fsRead(Window.ConfigDir .. "/_autoload.txt")
+        if last then
+            last = last:gsub("^%s+", ""):gsub("%s+$", "")
+            if #last > 0 and fsRead(Window.ConfigDir .. "/" .. last .. ".json") then
+                Window:LoadConfig(last, true)
+                return true
+            end
+        end
+        return false
+    end
+
+    if autoLoadConfig then
+        task.defer(function()
+            task.wait(0.05)
+            if not Window.Destroyed then
+                Window:AutoLoadConfig()
+            end
+        end)
     end
 
     -- Unified Profile Selector + Save Pill (separated by thin 1px vertical divider)
-    local ProfileValueLabel
     if showProfileBar then
         local ProfilePill = create("Frame", {
             Name = "ProfileSavePill",
@@ -1784,7 +2164,7 @@ function GlassUI:CreateWindow(options)
         connect(StopBtn.MouseButton1Click, function()
             local stopped = 0
             for _, tog in ipairs(Window.Toggles) do
-                if tog:Get() then
+                if not tog.IgnoreStopAll and tog:Get() then
                     tog:Set(false)
                     stopped = stopped + 1
                 end
@@ -2360,7 +2740,8 @@ function GlassUI:CreateWindow(options)
 
         local matchCount = 0
         for _, sec in ipairs(allSections) do
-            local secMatches = sec.Title:lower():find(trimmed, 1, true) ~= nil
+            local secMatches = (sec.Title:lower():find(trimmed, 1, true) ~= nil)
+                or (sec.TabName and sec.TabName:lower():find(trimmed, 1, true) ~= nil)
             local anyItem = false
             for _, item in ipairs(sec.Items) do
                 local itemMatch = secMatches or (item.Name:lower():find(trimmed, 1, true) ~= nil)
@@ -2388,12 +2769,371 @@ function GlassUI:CreateWindow(options)
     end
 
     ----------------------------------------------------------------------------
+    -- Draggable Mobile / Touch Floating Toggle Button (Logo S)
+    ----------------------------------------------------------------------------
+    local FloatingBtnWrap = nil
+    local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+    local alwaysShowFloating = (floatingBtnMode == "Always") or (floatingBtnMode == "Auto" and isTouchOnly)
+    local function shouldUseFloatingBtn()
+        if floatingBtnMode == false then return false end
+        if floatingBtnMode == true or floatingBtnMode == "Always" then return true end
+        return isTouchOnly
+    end
+
+    if shouldUseFloatingBtn() then
+        FloatingBtnWrap = create("Frame", {
+            Name = "FloatingToggle",
+            Position = UDim2.new(0, 18, 0.5, -24),
+            Size = UDim2.fromOffset(48, 48),
+            BackgroundTransparency = 1,
+            Visible = alwaysShowFloating,
+            ZIndex = 150,
+            Parent = ScreenGui,
+        })
+        addDropShadow(FloatingBtnWrap, 0.35, 18, 149)
+
+        local fBtn = create("TextButton", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = Color3.fromRGB(12, 18, 30),
+            BackgroundTransparency = 0.08,
+            AutoButtonColor = false,
+            ClipsDescendants = true,
+            Text = "",
+            ZIndex = 151,
+            Parent = FloatingBtnWrap,
+        })
+        addCorner(fBtn, 14)
+        addGlassRim(fBtn, 0.55, 0.80, Theme.AccentBright, Theme.WindowBorderBottom, 1.2)
+
+        create("ImageLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(58, 58),
+            BackgroundTransparency = 1,
+            Image = ASSETS.RadialGlow,
+            ImageColor3 = Theme.Accent,
+            ImageTransparency = 0.58,
+            ZIndex = 151,
+            Parent = fBtn,
+        })
+
+        local fLogoSrc = (options.LogoImage == false) and nil or (options.LogoImage or "rbxthumb://type=Asset&id=92819816460079&w=150&h=150")
+        if fLogoSrc then
+            create("ImageLabel", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.fromOffset(30, 30),
+                BackgroundTransparency = 1,
+                Image = resolveIconAsset(fLogoSrc),
+                ScaleType = Enum.ScaleType.Fit,
+                ZIndex = 152,
+                Parent = fBtn,
+            })
+        else
+            create("TextLabel", {
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontBold,
+                Text = string.sub(titleText, 1, 1):upper(),
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                TextSize = 22,
+                ZIndex = 152,
+                Parent = fBtn,
+            })
+        end
+
+        local fDrag, fStart, fOrigin, fMoved = false, nil, nil, false
+        connect(fBtn.InputBegan, function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                fDrag = true
+                fMoved = false
+                fStart = input.Position
+                fOrigin = FloatingBtnWrap.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        fDrag = false
+                        if not fMoved then
+                            Window:SetVisible(not Window.Visible)
+                        end
+                    end
+                end)
+            end
+        end)
+        connect(UserInputService.InputChanged, function(input)
+            if not fDrag then return end
+            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+                local delta = input.Position - fStart
+                if delta.Magnitude > 6 then fMoved = true end
+                FloatingBtnWrap.Position = UDim2.new(
+                    fOrigin.X.Scale, fOrigin.X.Offset + delta.X,
+                    fOrigin.Y.Scale, fOrigin.Y.Offset + delta.Y
+                )
+            end
+        end)
+    end
+
+    ----------------------------------------------------------------------------
+    -- Native AFK / Eco Mode Overlay (Hub:SetAfkScreen(enabled, statsFn))
+    ----------------------------------------------------------------------------
+    local AfkOverlay = nil
+    local AfkLoopToken = 0
+
+    function Window:SetAfkScreen(enabled, statsFn)
+        if Window.Destroyed then return end
+        enabled = enabled == true
+        Window.AfkEnabled = enabled
+        AfkLoopToken = AfkLoopToken + 1
+        local myToken = AfkLoopToken
+
+        pcall(function()
+            RunService:Set3dRenderingEnabled(not enabled)
+        end)
+
+        if not enabled then
+            if AfkOverlay and AfkOverlay.Parent then
+                local ov = AfkOverlay
+                AfkOverlay = nil
+                tween(ov, 0.20, { BackgroundTransparency = 1 })
+                task.delay(0.22, function()
+                    if ov and ov.Parent then ov:Destroy() end
+                end)
+            end
+            return
+        end
+
+        if AfkOverlay and AfkOverlay.Parent then AfkOverlay:Destroy() end
+
+        AfkOverlay = create("Frame", {
+            Name = "AfkEcoScreen",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = Color3.fromRGB(9, 13, 22),
+            BackgroundTransparency = 1,
+            ZIndex = 300,
+            Parent = ScreenGui,
+        })
+        tween(AfkOverlay, 0.24, { BackgroundTransparency = 0.02 })
+
+        local centerCard = create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(440, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = Color3.fromRGB(16, 24, 40),
+            BackgroundTransparency = 0.14,
+            ZIndex = 301,
+            Parent = AfkOverlay,
+        })
+        addCorner(centerCard, 18)
+        addGlassRim(centerCard, 0.68, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.2)
+        addPadding(centerCard, 26, 28, 26, 28)
+
+        create("UIListLayout", {
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 12),
+            Parent = centerCard,
+        })
+
+        -- Logo + Title
+        local afkLogo = create("Frame", {
+            LayoutOrder = 1,
+            Size = UDim2.fromOffset(54, 54),
+            BackgroundColor3 = Color3.fromRGB(8, 12, 20),
+            ZIndex = 302,
+            Parent = centerCard,
+        })
+        addCorner(afkLogo, 14)
+        addStroke(afkLogo, Theme.Accent, 0.45, 1)
+        create("ImageLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(38, 38),
+            BackgroundTransparency = 1,
+            Image = resolveIconAsset(options.LogoImage or "rbxthumb://type=Asset&id=92819816460079&w=150&h=150"),
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 303,
+            Parent = afkLogo,
+        })
+
+        create("TextLabel", {
+            LayoutOrder = 2,
+            Size = UDim2.new(1, 0, 0, 24),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontBold,
+            Text = titleText .. "  ·  AFK Eco Mode",
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            TextSize = 19,
+            ZIndex = 302,
+            Parent = centerCard,
+        })
+
+        local timerLbl = create("TextLabel", {
+            LayoutOrder = 3,
+            Size = UDim2.new(1, 0, 0, 32),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontBold,
+            Text = "00:00:00",
+            TextColor3 = Theme.AccentBright,
+            TextSize = 28,
+            ZIndex = 302,
+            Parent = centerCard,
+        })
+
+        create("TextLabel", {
+            LayoutOrder = 4,
+            Size = UDim2.new(1, 0, 0, 16),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontMedium,
+            Text = "3D rendering paused to save GPU & battery",
+            TextColor3 = Theme.TextMuted,
+            TextSize = 12,
+            ZIndex = 302,
+            Parent = centerCard,
+        })
+
+        -- Live Stats Tiles Row
+        local statsRow = create("Frame", {
+            LayoutOrder = 5,
+            Size = UDim2.new(1, 0, 0, 56),
+            BackgroundTransparency = 1,
+            Visible = (type(statsFn) == "function"),
+            ZIndex = 302,
+            Parent = centerCard,
+        })
+        create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 8),
+            Parent = statsRow,
+        })
+
+        local function renderStats(tbl)
+            for _, ch in ipairs(statsRow:GetChildren()) do
+                if ch:IsA("Frame") then ch:Destroy() end
+            end
+            if type(tbl) ~= "table" then
+                statsRow.Visible = false
+                return
+            end
+            local list = {}
+            if #tbl > 0 then
+                for _, item in ipairs(tbl) do
+                    table.insert(list, { Label = tostring(item.Label or item[1] or ""), Value = tostring(item.Value or item[2] or "") })
+                end
+            else
+                for k, v in pairs(tbl) do
+                    table.insert(list, { Label = tostring(k), Value = tostring(v) })
+                end
+            end
+            if #list == 0 then
+                statsRow.Visible = false
+                return
+            end
+            statsRow.Visible = true
+            local count = math.min(#list, 4)
+            local tileScale = 1 / count
+            local tilePad = math.floor((count - 1) * 8 / count)
+            for i = 1, count do
+                local tile = create("Frame", {
+                    LayoutOrder = i,
+                    Size = UDim2.new(tileScale, -tilePad, 1, 0),
+                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    BackgroundTransparency = 0.94,
+                    ZIndex = 303,
+                    Parent = statsRow,
+                })
+                addCorner(tile, 9)
+                addStroke(tile, Theme.Border, 0.84, 1)
+                create("TextLabel", {
+                    Position = UDim2.fromOffset(6, 7),
+                    Size = UDim2.new(1, -12, 0, 14),
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = list[i].Label:upper(),
+                    TextColor3 = Theme.TextMuted,
+                    TextSize = 10,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    ZIndex = 304,
+                    Parent = tile,
+                })
+                create("TextLabel", {
+                    Position = UDim2.fromOffset(6, 24),
+                    Size = UDim2.new(1, -12, 0, 22),
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontBold,
+                    Text = list[i].Value,
+                    TextColor3 = Theme.TextPrimary,
+                    TextSize = 15,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    ZIndex = 304,
+                    Parent = tile,
+                })
+            end
+        end
+
+        -- Return to Game Primary Button
+        local retBtn = create("TextButton", {
+            LayoutOrder = 6,
+            Size = UDim2.new(1, 0, 0, 38),
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BackgroundTransparency = 0.04,
+            AutoButtonColor = false,
+            Text = "",
+            ZIndex = 303,
+            Parent = centerCard,
+        })
+        addCorner(retBtn, 10)
+        create("UIGradient", {
+            Color = ColorSequence.new(Theme.AccentDeep, Theme.Accent),
+            Parent = retBtn,
+        })
+        addStroke(retBtn, Theme.AccentBright, 0.40, 1)
+        create("TextLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontBold,
+            Text = "Return to Game",
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            TextSize = 14,
+            ZIndex = 304,
+            Parent = retBtn,
+        })
+        connect(retBtn.MouseButton1Click, function()
+            Window:SetAfkScreen(false)
+        end)
+
+        local startClock = os.time()
+        task.spawn(function()
+            while not Window.Destroyed and Window.AfkEnabled and AfkLoopToken == myToken do
+                local elapsed = math.max(0, os.time() - startClock)
+                local h = math.floor(elapsed / 3600)
+                local m = math.floor((elapsed % 3600) / 60)
+                local s = elapsed % 60
+                if timerLbl and timerLbl.Parent then
+                    timerLbl.Text = string.format("%02d:%02d:%02d", h, m, s)
+                end
+                if type(statsFn) == "function" then
+                    local ok, res = pcall(statsFn, elapsed)
+                    if ok and type(res) == "table" and statsRow and statsRow.Parent then
+                        renderStats(res)
+                    end
+                end
+                task.wait(1)
+            end
+        end)
+    end
+
+    ----------------------------------------------------------------------------
     -- Global Input Handling & Visibility
     ----------------------------------------------------------------------------
     function Window:SetVisible(state)
         closeActiveDropdown()
         Window.Visible = state
         BlurCtrl:SetActive(state and not Window.Minimized)
+        if FloatingBtnWrap then
+            FloatingBtnWrap.Visible = alwaysShowFloating or (not state)
+        end
         if state then
             RootWrapper.Visible = true
             local targetS = Window._targetScale or 1
@@ -2442,17 +3182,57 @@ function GlassUI:CreateWindow(options)
         end
     end)
 
-    function Window:Destroy()
+    function Window:Unload()
         if Window.Destroyed then return end
         Window.Destroyed = true
         closeActiveDropdown()
+
+        -- Stop all managed loops cleanly
+        for _, lp in ipairs(Window.Loops) do
+            pcall(function() lp.Stop() end)
+        end
+        Window.Loops = {}
+
+        -- Always restore 3D rendering if AFK Eco mode was active
+        if Window.AfkEnabled then
+            Window.AfkEnabled = false
+            pcall(function() RunService:Set3dRenderingEnabled(true) end)
+        end
+
         BlurCtrl:Destroy()
+
+        -- Disconnect all internal & user Maid connections
         for _, conn in ipairs(Window.Connections) do
             pcall(function() conn:Disconnect() end)
         end
         Window.Connections = {}
+
+        -- Run all custom Maid tasks
+        for _, taskObj in ipairs(Window.MaidTasks) do
+            pcall(function()
+                if type(taskObj) == "function" then
+                    taskObj()
+                elseif typeof(taskObj) == "RBXScriptConnection" then
+                    taskObj:Disconnect()
+                elseif typeof(taskObj) == "Instance" then
+                    taskObj:Destroy()
+                elseif type(taskObj) == "table" then
+                    if type(taskObj.Destroy) == "function" then taskObj:Destroy()
+                    elseif type(taskObj.Disconnect) == "function" then taskObj:Disconnect() end
+                end
+            end)
+        end
+        Window.MaidTasks = {}
+
+        if registry[guiName] == Window then
+            registry[guiName] = nil
+        end
+        if type(options.OnUnload) == "function" then
+            safeCallback(options.OnUnload)
+        end
         if ScreenGui and ScreenGui.Parent then ScreenGui:Destroy() end
     end
+    Window.Destroy = Window.Unload
 
     ----------------------------------------------------------------------------
     -- Tab API (Floating Pill Active State + Readable Secondary Labels)
@@ -2541,7 +3321,7 @@ function GlassUI:CreateWindow(options)
 
         local tabLabel = create("TextLabel", {
             Position = UDim2.fromOffset(40, 0),
-            Size = UDim2.new(1, -46, 1, 0),
+            Size = UDim2.new(1, -60, 1, 0),
             BackgroundTransparency = 1,
             FontFace = Theme.FontSemiBold,
             Text = tabName,
@@ -2552,6 +3332,40 @@ function GlassUI:CreateWindow(options)
             ZIndex = 6,
             Parent = tabBtn,
         })
+
+        -- Auto sidebar activity dot (glows blue whenever >= 1 toggle in this tab is ON)
+        local actWrap = create("Frame", {
+            Name = "ActivityDot",
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -10, 0.5, 0),
+            Size = UDim2.fromOffset(10, 10),
+            BackgroundTransparency = 1,
+            ZIndex = 6,
+            Parent = tabBtn,
+        })
+        local actHalo = create("ImageLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(16, 16),
+            BackgroundTransparency = 1,
+            Image = ASSETS.RadialGlow,
+            ImageColor3 = Theme.AccentBright,
+            ImageTransparency = 1,
+            ZIndex = 6,
+            Parent = actWrap,
+        })
+        local actCore = create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(6, 6),
+            BackgroundColor3 = Theme.AccentBright,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+            Parent = actWrap,
+        })
+        create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = actCore })
+        addCorner(actCore, 99)
 
         local page, leftCol, rightCol, syncCanvas = createBentoPage("Page_" .. tabName)
 
@@ -2570,7 +3384,15 @@ function GlassUI:CreateWindow(options)
             LeftCount = 0,
             RightCount = 0,
             Sections = {},
+            _activeToggleCount = 0,
         }
+
+        function Tab:_adjustActiveToggles(delta)
+            Tab._activeToggleCount = math.max(0, Tab._activeToggleCount + delta)
+            local hasActive = Tab._activeToggleCount > 0
+            tween(actCore, 0.18, { BackgroundTransparency = hasActive and 0 or 1 })
+            tween(actHalo, 0.18, { ImageTransparency = hasActive and 0.58 or 1 })
+        end
 
         connect(tabBtn.MouseEnter, function()
             if Window.ActiveTab ~= Tab then
@@ -2717,6 +3539,7 @@ function GlassUI:CreateWindow(options)
 
             local Section = {
                 Title = secTitle,
+                TabName = tabName,
                 Card = Card,
                 OriginColumn = targetCol,
                 OriginOrder = orderNum,
@@ -2794,7 +3617,7 @@ function GlassUI:CreateWindow(options)
             end
 
             --------------------------------------------------------------------
-            -- Component 1: Refined Toggle (38x20, clean gradient, tight glow)
+            -- Component 1: Enriched Toggle (Keybind + IgnoreStopAll + ⚙ Popover + Sidebar Dot)
             --------------------------------------------------------------------
             function Section:AddToggle(opts)
                 opts = opts or {}
@@ -2883,7 +3706,6 @@ function GlassUI:CreateWindow(options)
 
                 local switchStroke = addStroke(switchBtn, value and Theme.AccentBright or Theme.Border, value and 0.45 or 0.78, 1)
 
-                -- Perfectly circular 15x15 white knob with subtle depth ring
                 local knob = create("Frame", {
                     AnchorPoint = Vector2.new(0, 0.5),
                     Position = value and UDim2.new(1, -17.5, 0.5, 0) or UDim2.new(0, 2.5, 0.5, 0),
@@ -2898,13 +3720,21 @@ function GlassUI:CreateWindow(options)
                 addStroke(knob, Color3.fromRGB(0, 0, 0), 0.86, 1)
 
                 local keyHandle = nil
-                local ToggleHandle = {}
+                local ToggleHandle = {
+                    Value = value,
+                    IgnoreStopAll = opts.IgnoreStopAll == true,
+                }
+
+                if value then
+                    Tab:_adjustActiveToggles(1)
+                end
 
                 function ToggleHandle:Set(newVal, silent)
                     newVal = newVal == true
                     if value == newVal then return end
                     value = newVal
-                    Window.Flags[flag] = value
+                    ToggleHandle.Value = value
+                    Tab:_adjustActiveToggles(value and 1 or -1)
 
                     switchGrad.Enabled = value
                     tween(switchBtn, 0.16, {
@@ -2922,6 +3752,7 @@ function GlassUI:CreateWindow(options)
                     }, Enum.EasingStyle.Quint)
 
                     if not silent then safeCallback(opts.Callback, value) end
+                    ToggleHandle:_emit(value)
                 end
 
                 function ToggleHandle:Get() return value end
@@ -2940,6 +3771,356 @@ function GlassUI:CreateWindow(options)
                     elseif type(data) == "boolean" then
                         ToggleHandle:Set(data)
                     end
+                end
+
+                -- Optional ⚙ Sub-Settings Mini-Popover builder (registers persistent Flags immediately!)
+                local subDefs = {}
+                local gearBtn = nil
+
+                local function ensureGearButton()
+                    if gearBtn then return end
+                    leftMeta.Size = UDim2.new(1, -72, 1, 0)
+
+                    gearBtn = create("TextButton", {
+                        Name = "SubSettingsGear",
+                        AnchorPoint = Vector2.new(1, 0.5),
+                        Position = UDim2.new(1, -44, 0.5, 0),
+                        Size = UDim2.fromOffset(20, 20),
+                        BackgroundColor3 = Theme.SurfaceBg,
+                        BackgroundTransparency = 1,
+                        AutoButtonColor = false,
+                        Text = "",
+                        ZIndex = 6,
+                        Parent = row,
+                    })
+                    addCorner(gearBtn, 5)
+                    local gIco, setGColor = createIcon("settings", 13, Theme.TextMuted, gearBtn, 6)
+                    gIco.AnchorPoint = Vector2.new(0.5, 0.5)
+                    gIco.Position = UDim2.fromScale(0.5, 0.5)
+
+                    connect(gearBtn.MouseEnter, function()
+                        tween(gearBtn, 0.12, { BackgroundTransparency = 0.90 })
+                        setGColor(Theme.TextPrimary, true)
+                    end)
+                    connect(gearBtn.MouseLeave, function()
+                        tween(gearBtn, 0.12, { BackgroundTransparency = 1 })
+                        setGColor(Theme.TextMuted, true)
+                    end)
+
+                    connect(gearBtn.MouseButton1Click, function()
+                        local opened = openOverlayPopover(gearBtn, name .. " Settings", function(popParent)
+                            for idx, def in ipairs(subDefs) do
+                                if def.Kind == "toggle" then
+                                    local r = create("Frame", {
+                                        LayoutOrder = idx,
+                                        Size = UDim2.new(1, 0, 0, 24),
+                                        BackgroundTransparency = 1,
+                                        ZIndex = 206,
+                                        Parent = popParent,
+                                    })
+                                    create("TextLabel", {
+                                        Size = UDim2.new(1, -42, 1, 0),
+                                        BackgroundTransparency = 1,
+                                        FontFace = Theme.FontSemiBold,
+                                        Text = def.Opts.Name or "Option",
+                                        TextColor3 = Theme.TextPrimary,
+                                        TextSize = 12,
+                                        TextXAlignment = Enum.TextXAlignment.Left,
+                                        TextTruncate = Enum.TextTruncate.AtEnd,
+                                        ZIndex = 206,
+                                        Parent = r,
+                                    })
+                                    local v = def.Handle.Value == true
+                                    local sb = create("TextButton", {
+                                        AnchorPoint = Vector2.new(1, 0.5),
+                                        Position = UDim2.new(1, 0, 0.5, 0),
+                                        Size = UDim2.fromOffset(34, 18),
+                                        BackgroundColor3 = v and Theme.Accent or Theme.ToggleOffBg,
+                                        BackgroundTransparency = v and 0 or 0.30,
+                                        AutoButtonColor = false,
+                                        Text = "",
+                                        ZIndex = 207,
+                                        Parent = r,
+                                    })
+                                    addCorner(sb, 99)
+                                    local sk = create("Frame", {
+                                        AnchorPoint = Vector2.new(0, 0.5),
+                                        Position = v and UDim2.new(1, -15, 0.5, 0) or UDim2.new(0, 2, 0.5, 0),
+                                        Size = UDim2.fromOffset(13, 13),
+                                        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                                        BorderSizePixel = 0,
+                                        ZIndex = 208,
+                                        Parent = sb,
+                                    })
+                                    addCorner(sk, 99)
+                                    connect(sb.MouseButton1Click, function()
+                                        local nv = not def.Handle.Value
+                                        def.Handle:Set(nv)
+                                        tween(sb, 0.14, { BackgroundColor3 = nv and Theme.Accent or Theme.ToggleOffBg, BackgroundTransparency = nv and 0 or 0.30 })
+                                        tween(sk, 0.14, { Position = nv and UDim2.new(1, -15, 0.5, 0) or UDim2.new(0, 2, 0.5, 0) })
+                                    end)
+                                elseif def.Kind == "slider" then
+                                    local o = def.Opts
+                                    local mn, mx = o.Min or 0, o.Max or 100
+                                    local dec = o.Decimals or (o.Increment and o.Increment < 1 and 1 or 0)
+                                    local suf = o.Suffix or ""
+                                    local r = create("Frame", {
+                                        LayoutOrder = idx,
+                                        Size = UDim2.new(1, 0, 0, 36),
+                                        BackgroundTransparency = 1,
+                                        ZIndex = 206,
+                                        Parent = popParent,
+                                    })
+                                    create("TextLabel", {
+                                        Size = UDim2.new(1, -56, 0, 16),
+                                        BackgroundTransparency = 1,
+                                        FontFace = Theme.FontSemiBold,
+                                        Text = o.Name or "Slider",
+                                        TextColor3 = Theme.TextPrimary,
+                                        TextSize = 12,
+                                        TextXAlignment = Enum.TextXAlignment.Left,
+                                        ZIndex = 206,
+                                        Parent = r,
+                                    })
+                                    local function fmtSub(num)
+                                        if o.SpecialValues and o.SpecialValues[num] ~= nil then
+                                            return tostring(o.SpecialValues[num])
+                                        end
+                                        return formatNumber(num, dec) .. suf
+                                    end
+                                    local vl = create("TextLabel", {
+                                        AnchorPoint = Vector2.new(1, 0),
+                                        Position = UDim2.new(1, 0, 0, 0),
+                                        Size = UDim2.fromOffset(54, 16),
+                                        BackgroundTransparency = 1,
+                                        FontFace = Theme.FontSemiBold,
+                                        Text = fmtSub(def.Handle.Value),
+                                        TextColor3 = Theme.TextValue,
+                                        TextSize = 12,
+                                        TextXAlignment = Enum.TextXAlignment.Right,
+                                        ZIndex = 206,
+                                        Parent = r,
+                                    })
+                                    local th = create("TextButton", {
+                                        Position = UDim2.fromOffset(0, 18),
+                                        Size = UDim2.new(1, 0, 0, 16),
+                                        BackgroundTransparency = 1,
+                                        Text = "",
+                                        ZIndex = 207,
+                                        Parent = r,
+                                    })
+                                    local tb = create("Frame", {
+                                        AnchorPoint = Vector2.new(0, 0.5),
+                                        Position = UDim2.fromScale(0, 0.5),
+                                        Size = UDim2.new(1, 0, 0, 4),
+                                        BackgroundColor3 = Theme.SliderTrack,
+                                        BackgroundTransparency = 0.25,
+                                        BorderSizePixel = 0,
+                                        ZIndex = 207,
+                                        Parent = th,
+                                    })
+                                    addCorner(tb, 99)
+                                    local p0 = (mx > mn) and ((def.Handle.Value - mn) / (mx - mn)) or 0
+                                    local tf = create("Frame", {
+                                        Size = UDim2.new(p0, 0, 1, 0),
+                                        BackgroundColor3 = Theme.Accent,
+                                        BorderSizePixel = 0,
+                                        ZIndex = 208,
+                                        Parent = tb,
+                                    })
+                                    addCorner(tf, 99)
+                                    local tm = create("Frame", {
+                                        AnchorPoint = Vector2.new(0.5, 0.5),
+                                        Position = UDim2.new(p0, 0, 0.5, 0),
+                                        Size = UDim2.fromOffset(10, 10),
+                                        BackgroundColor3 = Theme.SliderKnob,
+                                        BorderSizePixel = 0,
+                                        ZIndex = 209,
+                                        Parent = tb,
+                                    })
+                                    addCorner(tm, 99)
+
+                                    local draggingSub = false
+                                    local function setSubX(x)
+                                        local rel = math.clamp((x - tb.AbsolutePosition.X) / math.max(1, tb.AbsoluteSize.X), 0, 1)
+                                        local raw = mn + (mx - mn) * rel
+                                        if o.Increment and o.Increment > 0 then
+                                            raw = math.floor(raw / o.Increment + 0.5) * o.Increment
+                                        end
+                                        def.Handle:Set(raw)
+                                        local np = (mx > mn) and ((def.Handle.Value - mn) / (mx - mn)) or 0
+                                        tf.Size = UDim2.new(np, 0, 1, 0)
+                                        tm.Position = UDim2.new(np, 0, 0.5, 0)
+                                        vl.Text = fmtSub(def.Handle.Value)
+                                    end
+                                    connect(th.InputBegan, function(inp)
+                                        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                                            draggingSub = true
+                                            setSubX(inp.Position.X)
+                                            inp.Changed:Connect(function()
+                                                if inp.UserInputState == Enum.UserInputState.End then draggingSub = false end
+                                            end)
+                                        end
+                                    end)
+                                    connect(UserInputService.InputChanged, function(inp)
+                                        if draggingSub and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+                                            setSubX(inp.Position.X)
+                                        end
+                                    end)
+                                elseif def.Kind == "dropdown" then
+                                    local o = def.Opts
+                                    local list = o.Options or o.Items or {}
+                                    local r = create("Frame", {
+                                        LayoutOrder = idx,
+                                        Size = UDim2.new(1, 0, 0, 26),
+                                        BackgroundTransparency = 1,
+                                        ZIndex = 206,
+                                        Parent = popParent,
+                                    })
+                                    create("TextLabel", {
+                                        Size = UDim2.new(0.5, -4, 1, 0),
+                                        BackgroundTransparency = 1,
+                                        FontFace = Theme.FontSemiBold,
+                                        Text = o.Name or "Mode",
+                                        TextColor3 = Theme.TextPrimary,
+                                        TextSize = 12,
+                                        TextXAlignment = Enum.TextXAlignment.Left,
+                                        TextTruncate = Enum.TextTruncate.AtEnd,
+                                        ZIndex = 206,
+                                        Parent = r,
+                                    })
+                                    local cycBtn = create("TextButton", {
+                                        AnchorPoint = Vector2.new(1, 0.5),
+                                        Position = UDim2.new(1, 0, 0.5, 0),
+                                        Size = UDim2.new(0.5, 0, 0, 22),
+                                        BackgroundColor3 = Theme.SurfaceBg,
+                                        BackgroundTransparency = 0.91,
+                                        AutoButtonColor = false,
+                                        FontFace = Theme.FontSemiBold,
+                                        Text = tostring(def.Handle.Value or "None"),
+                                        TextColor3 = Theme.TextPrimary,
+                                        TextSize = 11,
+                                        TextTruncate = Enum.TextTruncate.AtEnd,
+                                        ZIndex = 207,
+                                        Parent = r,
+                                    })
+                                    addCorner(cycBtn, 6)
+                                    addStroke(cycBtn, Theme.Border, 0.80, 1)
+                                    connect(cycBtn.MouseButton1Click, function()
+                                        if #list == 0 then return end
+                                        local curIdx = table.find(list, def.Handle.Value) or 0
+                                        local nxt = list[(curIdx % #list) + 1]
+                                        def.Handle:Set(nxt)
+                                        cycBtn.Text = tostring(nxt)
+                                    end)
+                                elseif def.Kind == "label" then
+                                    create("TextLabel", {
+                                        LayoutOrder = idx,
+                                        Size = UDim2.new(1, 0, 0, 0),
+                                        AutomaticSize = Enum.AutomaticSize.Y,
+                                        BackgroundTransparency = 1,
+                                        FontFace = Theme.FontRegular,
+                                        Text = tostring(def.Text or ""),
+                                        TextColor3 = Theme.TextMuted,
+                                        TextSize = 11,
+                                        TextWrapped = true,
+                                        TextXAlignment = Enum.TextXAlignment.Left,
+                                        ZIndex = 206,
+                                        Parent = popParent,
+                                    })
+                                end
+                            end
+                        end, 238, function()
+                            tween(gIco, 0.18, { Rotation = 0 })
+                        end)
+                        if opened then
+                            tween(gIco, 0.18, { Rotation = 60 })
+                        end
+                    end)
+                end
+
+                local SubBuilder = {}
+                function SubBuilder:AddToggle(subOpts)
+                    subOpts = subOpts or {}
+                    ensureGearButton()
+                    local sf = subOpts.Flag or (flag .. "_" .. (subOpts.Name or "SubToggle"))
+                    local h = { Value = subOpts.Default == true }
+                    function h:Get() return self.Value end
+                    function h:Set(nv, silent)
+                        nv = nv == true
+                        if self.Value == nv then return end
+                        self.Value = nv
+                        if not silent then safeCallback(subOpts.Callback, nv) end
+                        self:_emit(nv)
+                    end
+                    function h:Serialize() return self.Value end
+                    function h:Deserialize(v) if type(v) == "boolean" then self:Set(v) end end
+                    registerFlag(sf, h)
+                    table.insert(subDefs, { Kind = "toggle", Opts = subOpts, Handle = h })
+                    return h
+                end
+
+                function SubBuilder:AddSlider(subOpts)
+                    subOpts = subOpts or {}
+                    ensureGearButton()
+                    local sf = subOpts.Flag or (flag .. "_" .. (subOpts.Name or "SubSlider"))
+                    local mn, mx = subOpts.Min or 0, subOpts.Max or 100
+                    local dec = subOpts.Decimals or (subOpts.Increment and subOpts.Increment < 1 and 1 or 0)
+                    local defVal = math.clamp(roundNumber(subOpts.Default ~= nil and subOpts.Default or mn, dec), mn, mx)
+                    local h = { Value = defVal }
+                    function h:Get() return self.Value end
+                    function h:Set(nv, silent)
+                        local c = math.clamp(roundNumber(tonumber(nv) or mn, dec), mn, mx)
+                        self.Value = c
+                        if not silent then safeCallback(subOpts.Callback, c) end
+                        self:_emit(c)
+                    end
+                    function h:Reset() self:Set(defVal) end
+                    function h:Serialize() return self.Value end
+                    function h:Deserialize(v) if type(v) == "number" then self:Set(v) end end
+                    registerFlag(sf, h)
+                    table.insert(subDefs, { Kind = "slider", Opts = subOpts, Handle = h })
+                    return h
+                end
+
+                function SubBuilder:AddDropdown(subOpts)
+                    subOpts = subOpts or {}
+                    ensureGearButton()
+                    local sf = subOpts.Flag or (flag .. "_" .. (subOpts.Name or "SubDropdown"))
+                    local list = subOpts.Options or subOpts.Items or {}
+                    local h = { Value = subOpts.Default ~= nil and subOpts.Default or list[1] or "None" }
+                    function h:Get() return self.Value end
+                    function h:Set(nv, silent)
+                        self.Value = nv
+                        if not silent then safeCallback(subOpts.Callback, nv) end
+                        self:_emit(nv)
+                    end
+                    function h:SetValues(nl) subOpts.Options = nl or {} end
+                    h.SetOptions = h.SetValues
+                    function h:Serialize() return self.Value end
+                    function h:Deserialize(v) self:Set(v) end
+                    registerFlag(sf, h)
+                    table.insert(subDefs, { Kind = "dropdown", Opts = subOpts, Handle = h })
+                    return h
+                end
+
+                function SubBuilder:AddLabel(txt)
+                    ensureGearButton()
+                    table.insert(subDefs, { Kind = "label", Text = txt })
+                end
+
+                function ToggleHandle:AddSettings(builderFn)
+                    ensureGearButton()
+                    if type(builderFn) == "function" then
+                        safeCallback(builderFn, SubBuilder)
+                    end
+                    return SubBuilder
+                end
+                ToggleHandle.AddPopover = ToggleHandle.AddSettings
+
+                local initSettingsFn = opts.Settings or opts.Popover
+                if type(initSettingsFn) == "function" then
+                    ToggleHandle:AddSettings(initSettingsFn)
                 end
 
                 if opts.Keybind then
@@ -2965,15 +4146,32 @@ function GlassUI:CreateWindow(options)
                     ToggleHandle:Set(not value)
                 end)
 
-                Window.Flags[flag] = value
-                Window.Controls[flag] = ToggleHandle
+                registerFlag(flag, ToggleHandle)
                 table.insert(Window.Toggles, ToggleHandle)
                 registerRow(name, row)
                 return ToggleHandle
             end
 
             --------------------------------------------------------------------
-            -- Component 2: Balanced Slider (Wider Track + Soft #E2E8F0 Knob + Subtle Reset)
+            -- Component 1b: Managed Loop Toggle (Section:AddLoopToggle)
+            --------------------------------------------------------------------
+            function Section:AddLoopToggle(opts)
+                opts = opts or {}
+                local loopFn = opts.Loop or opts.OnStep or opts.Action
+                local delaySpec = opts.Delay ~= nil and opts.Delay or (opts.Interval ~= nil and opts.Interval or 0.1)
+                local tog = Section:AddToggle(opts)
+                if type(loopFn) == "function" then
+                    tog.Loop = Window:BindLoop(tog.Flag, delaySpec, loopFn, {
+                        OnStart = opts.OnStart,
+                        OnStop = opts.OnStop,
+                        ErrorHandler = opts.ErrorHandler,
+                    })
+                end
+                return tog
+            end
+
+            --------------------------------------------------------------------
+            -- Component 2: Smart Slider (SpecialValues + Click-to-Type Keyboard Input + Reset)
             --------------------------------------------------------------------
             function Section:AddSlider(opts)
                 opts = opts or {}
@@ -2984,7 +4182,15 @@ function GlassUI:CreateWindow(options)
                 local decimals = opts.Decimals or (opts.Increment and opts.Increment < 1 and 1 or 0)
                 local defaultVal = math.clamp(opts.Default ~= nil and opts.Default or minVal, minVal, maxVal)
                 local suffix = opts.Suffix or ""
+                local specialValues = opts.SpecialValues
                 local value = roundNumber(defaultVal, decimals)
+
+                local function formatDisplay(num)
+                    if type(specialValues) == "table" and specialValues[num] ~= nil then
+                        return tostring(specialValues[num])
+                    end
+                    return formatNumber(num, decimals) .. suffix
+                end
 
                 local row = create("Frame", {
                     Name = "Slider_" .. name,
@@ -3008,7 +4214,6 @@ function GlassUI:CreateWindow(options)
                     Parent = row,
                 })
 
-                -- Subtle smaller rotate-ccw Reset button (brightens smoothly on hover)
                 local resetBtn = create("TextButton", {
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, 0, 0.5, 0),
@@ -3030,27 +4235,30 @@ function GlassUI:CreateWindow(options)
                     tween(resetIco, 0.12, { ImageColor3 = Theme.TextMuted, ImageTransparency = 0.28 })
                 end)
 
-                -- Fixed-width strictly right-aligned value label flush 6px left of reset icon
-                local valueLabel = create("TextLabel", {
+                -- Clickable TextBox value for exact keyboard entry (flush 6px left of ↺)
+                local valueBox = create("TextBox", {
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -20, 0.5, 0),
-                    Size = UDim2.fromOffset(44, 20),
+                    Size = UDim2.fromOffset(48, 20),
+                    BackgroundColor3 = Theme.SurfaceBg,
                     BackgroundTransparency = 1,
                     FontFace = Theme.FontSemiBold,
-                    Text = formatNumber(value, decimals) .. suffix,
+                    Text = formatDisplay(value),
                     TextColor3 = Theme.TextValue,
                     TextSize = 13,
                     TextXAlignment = Enum.TextXAlignment.Right,
                     TextYAlignment = Enum.TextYAlignment.Center,
-                    ZIndex = 5,
+                    ClearTextOnFocus = false,
+                    ZIndex = 6,
                     Parent = row,
                 })
+                addCorner(valueBox, 4)
+                local valStroke = addStroke(valueBox, Theme.Accent, 1, 1)
 
-                -- Wider central slider track
                 local trackHit = create("TextButton", {
                     AnchorPoint = Vector2.new(0, 0.5),
                     Position = UDim2.new(0, 102, 0.5, 0),
-                    Size = UDim2.new(1, -170, 0, 20),
+                    Size = UDim2.new(1, -174, 0, 20),
                     BackgroundTransparency = 1,
                     Text = "",
                     ZIndex = 6,
@@ -3083,7 +4291,6 @@ function GlassUI:CreateWindow(options)
                     Parent = trackFill,
                 })
 
-                -- Soft ice-gray #E2E8F0 circular thumb with subtle halo
                 local thumb = create("Frame", {
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     Position = UDim2.new(initPct, 0, 0.5, 0),
@@ -3109,17 +4316,18 @@ function GlassUI:CreateWindow(options)
                     Parent = thumb,
                 })
 
-                local SliderHandle = {}
+                local SliderHandle = { Value = value }
 
                 function SliderHandle:Set(newVal, silent)
                     local clamped = math.clamp(roundNumber(tonumber(newVal) or minVal, decimals), minVal, maxVal)
                     value = clamped
-                    Window.Flags[flag] = value
+                    SliderHandle.Value = value
                     local pct = (maxVal > minVal) and ((value - minVal) / (maxVal - minVal)) or 0
                     trackFill.Size = UDim2.new(pct, 0, 1, 0)
                     thumb.Position = UDim2.new(pct, 0, 0.5, 0)
-                    valueLabel.Text = formatNumber(value, decimals) .. suffix
+                    valueBox.Text = formatDisplay(value)
                     if not silent then safeCallback(opts.Callback, value) end
+                    SliderHandle:_emit(value)
                 end
 
                 function SliderHandle:Get() return value end
@@ -3128,6 +4336,22 @@ function GlassUI:CreateWindow(options)
                 function SliderHandle:Deserialize(v)
                     if type(v) == "number" then SliderHandle:Set(v) end
                 end
+
+                connect(valueBox.Focused, function()
+                    valueBox.Text = formatNumber(value, decimals)
+                    tween(valueBox, 0.12, { BackgroundTransparency = 0.90 })
+                    tween(valStroke, 0.12, { Transparency = 0.35 })
+                end)
+                connect(valueBox.FocusLost, function()
+                    tween(valueBox, 0.12, { BackgroundTransparency = 1 })
+                    tween(valStroke, 0.12, { Transparency = 1 })
+                    local parsed = tonumber(valueBox.Text)
+                    if parsed then
+                        SliderHandle:Set(parsed)
+                    else
+                        valueBox.Text = formatDisplay(value)
+                    end
+                end)
 
                 local sliding = false
                 local function updateFromX(inputX)
@@ -3167,21 +4391,22 @@ function GlassUI:CreateWindow(options)
                     SliderHandle:Reset()
                 end)
 
-                Window.Flags[flag] = value
-                Window.Controls[flag] = SliderHandle
+                registerFlag(flag, SliderHandle)
                 registerRow(name, row)
                 return SliderHandle
             end
 
             --------------------------------------------------------------------
-            -- Component 3: Compact Auto-Sized Dropdown (flush-right with toggles)
+            -- Component 3: Advanced Dropdown (OnRefresh ↻, Searchable, Multi, :SetValues)
             --------------------------------------------------------------------
             function Section:AddDropdown(opts)
                 opts = opts or {}
                 local name = opts.Name or "Dropdown"
                 local flag = opts.Flag or (secTitle .. "_" .. name)
-                local items = opts.Options or opts.Items or {}
+                local items = opts.Options or opts.Items or opts.Values or {}
                 local multi = opts.Multi == true
+                local searchable = opts.Searchable == true
+                local hasRefresh = type(opts.OnRefresh) == "function"
 
                 local selected
                 if multi then
@@ -3214,7 +4439,7 @@ function GlassUI:CreateWindow(options)
                 })
 
                 create("TextLabel", {
-                    Size = UDim2.new(1, -140, 1, 0),
+                    Size = UDim2.new(1, hasRefresh and -166 or -140, 1, 0),
                     BackgroundTransparency = 1,
                     FontFace = Theme.FontSemiBold,
                     Text = name,
@@ -3226,10 +4451,12 @@ function GlassUI:CreateWindow(options)
                     Parent = row,
                 })
 
-                -- Compact auto-sized pill flush to the right edge
+                local rightOffset = hasRefresh and -26 or 0
+
+                -- Compact auto-sized pill
                 local trigger = create("TextButton", {
                     AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, 0, 0.5, 0),
+                    Position = UDim2.new(1, rightOffset, 0.5, 0),
                     Size = UDim2.fromOffset(0, 25),
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundColor3 = Theme.SurfaceBg,
@@ -3244,7 +4471,7 @@ function GlassUI:CreateWindow(options)
                 addPadding(trigger, 0, 8, 0, 10)
                 create("UISizeConstraint", {
                     MinSize = Vector2.new(58, 25),
-                    MaxSize = Vector2.new(152, 25),
+                    MaxSize = Vector2.new(hasRefresh and 132 or 152, 25),
                     Parent = trigger,
                 })
                 create("UIListLayout", {
@@ -3268,9 +4495,8 @@ function GlassUI:CreateWindow(options)
                     ZIndex = 6,
                     Parent = trigger,
                 })
-                create("UISizeConstraint", { MaxSize = Vector2.new(116, 20), Parent = valLbl })
+                create("UISizeConstraint", { MaxSize = Vector2.new(hasRefresh and 96 or 116, 20), Parent = valLbl })
 
-                -- Fixed 12x12 wrapper so chevron rotates cleanly around center inside UIListLayout
                 local chevWrap = create("Frame", {
                     LayoutOrder = 2,
                     Size = UDim2.fromOffset(12, 12),
@@ -3291,7 +4517,7 @@ function GlassUI:CreateWindow(options)
                     tween(trigStroke, 0.12, { Color = Color3.fromRGB(255, 255, 255) })
                 end)
 
-                local DropdownHandle = {}
+                local DropdownHandle = { Value = selected }
 
                 function DropdownHandle:Set(newVal, silent)
                     if multi then
@@ -3305,20 +4531,25 @@ function GlassUI:CreateWindow(options)
                     else
                         selected = newVal
                     end
-                    Window.Flags[flag] = selected
+                    DropdownHandle.Value = selected
                     valLbl.Text = formatSelected()
                     if not silent then safeCallback(opts.Callback, selected) end
+                    DropdownHandle:_emit(selected)
                 end
 
                 function DropdownHandle:Get() return selected end
 
-                function DropdownHandle:SetOptions(newList)
+                function DropdownHandle:SetValues(newList)
                     items = newList or {}
-                    if not multi and not table.find(items, selected) then
-                        selected = items[1] or "None"
-                        valLbl.Text = formatSelected()
+                    if not multi then
+                        if not table.find(items, selected) then
+                            selected = items[1] or "None"
+                            DropdownHandle.Value = selected
+                        end
                     end
+                    valLbl.Text = formatSelected()
                 end
+                DropdownHandle.SetOptions = DropdownHandle.SetValues
 
                 function DropdownHandle:Serialize()
                     if multi then
@@ -3333,6 +4564,48 @@ function GlassUI:CreateWindow(options)
 
                 function DropdownHandle:Deserialize(v) DropdownHandle:Set(v) end
 
+                -- Optional inline ↻ Refresh button glued to the right of the dropdown
+                if hasRefresh then
+                    local refBtn = create("TextButton", {
+                        Name = "RefreshBtn",
+                        AnchorPoint = Vector2.new(1, 0.5),
+                        Position = UDim2.new(1, 0, 0.5, 0),
+                        Size = UDim2.fromOffset(22, 25),
+                        BackgroundColor3 = Theme.SurfaceBg,
+                        BackgroundTransparency = Theme.SurfaceTransparency,
+                        AutoButtonColor = false,
+                        Text = "",
+                        ZIndex = 6,
+                        Parent = row,
+                    })
+                    addCorner(refBtn, 6)
+                    local refStroke = addGlassRim(refBtn, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+                    local refIco, setRefColor = createIcon("refresh-cw", 12, Theme.TextSecondary, refBtn, 7)
+                    refIco.AnchorPoint = Vector2.new(0.5, 0.5)
+                    refIco.Position = UDim2.fromScale(0.5, 0.5)
+
+                    connect(refBtn.MouseEnter, function()
+                        tween(refBtn, 0.12, { BackgroundTransparency = Theme.SurfaceHoverTransparency })
+                        tween(refStroke, 0.12, { Color = Theme.WindowBorderTop })
+                        setRefColor(Color3.fromRGB(255, 255, 255), true)
+                    end)
+                    connect(refBtn.MouseLeave, function()
+                        tween(refBtn, 0.12, { BackgroundTransparency = Theme.SurfaceTransparency })
+                        tween(refStroke, 0.12, { Color = Color3.fromRGB(255, 255, 255) })
+                        setRefColor(Theme.TextSecondary, true)
+                    end)
+                    connect(refBtn.MouseButton1Click, function()
+                        refIco.Rotation = 0
+                        tween(refIco, 0.36, { Rotation = 360 }, Enum.EasingStyle.Quint)
+                        local ok, newValues = pcall(opts.OnRefresh, DropdownHandle)
+                        if ok and type(newValues) == "table" then
+                            DropdownHandle:SetValues(newValues)
+                        elseif not ok then
+                            warn("[GlassUI Dropdown OnRefresh Error] " .. tostring(newValues))
+                        end
+                    end)
+                end
+
                 connect(trigger.MouseButton1Click, function()
                     local opened = openOverlayMenu(
                         trigger,
@@ -3343,24 +4616,25 @@ function GlassUI:CreateWindow(options)
                         function(picked)
                             if multi then
                                 selected[picked] = not selected[picked]
-                                Window.Flags[flag] = selected
+                                DropdownHandle.Value = selected
                                 valLbl.Text = formatSelected()
                                 safeCallback(opts.Callback, selected)
+                                DropdownHandle:_emit(selected)
                             else
                                 DropdownHandle:Set(picked)
                             end
                         end,
                         multi,
-                        math.max(trigger.AbsoluteSize.X + 24, 144),
-                        function() tween(chev, 0.16, { Rotation = 0 }) end
+                        math.max(trigger.AbsoluteSize.X + 28, searchable and 176 or 144),
+                        function() tween(chev, 0.16, { Rotation = 0 }) end,
+                        searchable
                     )
                     if opened then
                         tween(chev, 0.16, { Rotation = 180 })
                     end
                 end)
 
-                Window.Flags[flag] = selected
-                Window.Controls[flag] = DropdownHandle
+                registerFlag(flag, DropdownHandle)
                 registerRow(name, row)
                 return DropdownHandle
             end
@@ -3483,12 +4757,13 @@ function GlassUI:CreateWindow(options)
                     Parent = boxWrap,
                 })
 
-                local InputHandle = {}
+                local InputHandle = { Value = value }
                 function InputHandle:Set(newText, silent)
                     value = tostring(newText or "")
+                    InputHandle.Value = value
                     box.Text = value
-                    Window.Flags[flag] = value
                     if not silent then safeCallback(opts.Callback, value) end
+                    InputHandle:_emit(value)
                 end
                 function InputHandle:Get() return value end
                 function InputHandle:Serialize() return value end
@@ -3500,12 +4775,12 @@ function GlassUI:CreateWindow(options)
                 connect(box.FocusLost, function(enterPressed)
                     tween(boxStroke, 0.14, { Color = Color3.fromRGB(255, 255, 255) })
                     value = box.Text
-                    Window.Flags[flag] = value
+                    InputHandle.Value = value
                     safeCallback(opts.Callback, value, enterPressed)
+                    InputHandle:_emit(value)
                 end)
 
-                Window.Flags[flag] = value
-                Window.Controls[flag] = InputHandle
+                registerFlag(flag, InputHandle)
                 registerRow(name, row)
                 return InputHandle
             end
@@ -3554,38 +4829,268 @@ function GlassUI:CreateWindow(options)
                     Parent = holder,
                 })
 
+                local KeyHandle
                 local kb = attachKeycap(holder, opts.Default or Enum.KeyCode.RightShift, function()
-                    safeCallback(opts.Callback, kb.Get())
+                    safeCallback(opts.Callback, KeyHandle.Value)
                 end, function(newKey)
-                    Window.Flags[flag] = newKey
+                    KeyHandle.Value = newKey
                     safeCallback(opts.OnChanged, newKey)
+                    KeyHandle:_emit(newKey)
                 end)
 
-                local KeyHandle = {
+                KeyHandle = {
+                    Value = kb.Get(),
                     Get = kb.Get,
-                    Set = function(_, kc)
+                    Set = function(self, kc)
                         local norm = normalizeKeyCode(kc)
                         kb.Set(norm)
-                        Window.Flags[flag] = norm
+                        self.Value = norm
+                        self:_emit(norm)
                     end,
                     Serialize = function()
                         local k = kb.Get()
                         return k and k.Name or nil
                     end,
-                    Deserialize = function(_, v)
-                        kb.Set(normalizeKeyCode(v))
-                        Window.Flags[flag] = kb.Get()
+                    Deserialize = function(self, v)
+                        local norm = normalizeKeyCode(v)
+                        kb.Set(norm)
+                        self.Value = norm
                     end,
                 }
 
-                Window.Flags[flag] = kb.Get()
-                Window.Controls[flag] = KeyHandle
+                registerFlag(flag, KeyHandle)
                 registerRow(name, row)
                 return KeyHandle
             end
 
             --------------------------------------------------------------------
-            -- Component 7: Label / Info Row
+            -- Component 7: Live Stat Grid (:AddStatGrid) — 2 to 4 frosted tiles
+            --------------------------------------------------------------------
+            function Section:AddStatGrid(opts)
+                opts = opts or {}
+                local items = opts.Items or opts
+                if type(items) ~= "table" then items = {} end
+                local cols = math.clamp(opts.Columns or math.min(math.max(#items, 2), 4), 2, 4)
+
+                local gridWrap = create("Frame", {
+                    Name = "StatGrid",
+                    LayoutOrder = #Section.Items + 1,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    ZIndex = 5,
+                    Parent = CardContent,
+                })
+
+                local cellPad = 6
+                local cellW = 1 / cols
+                local cellOffset = math.floor((cols - 1) * cellPad / cols)
+
+                create("UIGridLayout", {
+                    CellSize = UDim2.new(cellW, -cellOffset, 0, 48),
+                    CellPadding = UDim2.fromOffset(cellPad, cellPad),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Parent = gridWrap,
+                })
+
+                local tilesById = {}
+                local tilesByIdx = {}
+                local searchKeys = {}
+
+                for idx, item in ipairs(items) do
+                    local id = item.Id or item.Key or item.Label or idx
+                    local labelTxt = tostring(item.Label or id)
+                    local valTxt = tostring(item.Value ~= nil and item.Value or "0")
+                    table.insert(searchKeys, labelTxt)
+
+                    local tile = create("Frame", {
+                        Name = "StatTile_" .. tostring(id),
+                        LayoutOrder = idx,
+                        BackgroundColor3 = Color3.fromRGB(14, 21, 35),
+                        BackgroundTransparency = 0.42,
+                        ZIndex = 5,
+                        Parent = gridWrap,
+                    })
+                    addCorner(tile, 8)
+                    addStroke(tile, Theme.Border, 0.85, 1)
+
+                    create("TextLabel", {
+                        Position = UDim2.fromOffset(8, 6),
+                        Size = UDim2.new(1, -16, 0, 13),
+                        BackgroundTransparency = 1,
+                        FontFace = Theme.FontSemiBold,
+                        Text = labelTxt:upper(),
+                        TextColor3 = Theme.TextMuted,
+                        TextSize = 9,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        TextTruncate = Enum.TextTruncate.AtEnd,
+                        ZIndex = 6,
+                        Parent = tile,
+                    })
+
+                    local valLbl = create("TextLabel", {
+                        Position = UDim2.fromOffset(8, 21),
+                        Size = UDim2.new(1, -16, 0, 20),
+                        BackgroundTransparency = 1,
+                        FontFace = Theme.FontBold,
+                        Text = valTxt,
+                        TextColor3 = item.Color or Theme.TextValue,
+                        TextSize = 14,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        TextTruncate = Enum.TextTruncate.AtEnd,
+                        ZIndex = 6,
+                        Parent = tile,
+                    })
+
+                    local tileHandle = { Value = valTxt }
+                    function tileHandle:Set(newVal, newColor)
+                        self.Value = tostring(newVal)
+                        valLbl.Text = self.Value
+                        if newColor then valLbl.TextColor3 = newColor end
+                    end
+                    function tileHandle:Get() return self.Value end
+
+                    tilesById[id] = tileHandle
+                    tilesById[labelTxt] = tileHandle
+                    tilesByIdx[idx] = tileHandle
+                end
+
+                local GridHandle = { Tiles = tilesById }
+                function GridHandle:Set(keyOrIdx, newVal, newColor)
+                    local t = tilesById[keyOrIdx] or tilesByIdx[keyOrIdx]
+                    if t then t:Set(newVal, newColor) end
+                end
+                function GridHandle:Get(keyOrIdx)
+                    local t = tilesById[keyOrIdx] or tilesByIdx[keyOrIdx]
+                    return t and t:Get() or nil
+                end
+                function GridHandle:SetAll(map)
+                    if type(map) ~= "table" then return end
+                    for k, v in pairs(map) do
+                        GridHandle:Set(k, v)
+                    end
+                end
+
+                registerRow(table.concat(searchKeys, " "), gridWrap)
+                return GridHandle
+            end
+
+            --------------------------------------------------------------------
+            -- Component 8: Colored Status Badge (:AddStatusBadge)
+            --------------------------------------------------------------------
+            function Section:AddStatusBadge(opts)
+                opts = opts or {}
+                local labelTxt = opts.Label or opts.Name or "Status"
+                local statusTxt = opts.Status or opts.Text or "Idle"
+                local stateName = (opts.State or opts.Type or "idle"):lower()
+
+                local stateColors = {
+                    active  = Theme.Success,
+                    running = Theme.Success,
+                    online  = Theme.Success,
+                    success = Theme.Success,
+                    pause   = Theme.Warning,
+                    paused  = Theme.Warning,
+                    warning = Theme.Warning,
+                    alert   = Theme.Warning,
+                    alerte  = Theme.Warning,
+                    error   = Theme.Danger,
+                    stopped = Theme.Danger,
+                    danger  = Theme.Danger,
+                    info    = Theme.AccentBright,
+                    idle    = Theme.TextMuted,
+                }
+
+                local row = create("Frame", {
+                    Name = "StatusBadge_" .. labelTxt,
+                    LayoutOrder = #Section.Items + 1,
+                    Size = UDim2.new(1, 0, 0, 26),
+                    BackgroundTransparency = 1,
+                    ZIndex = 5,
+                    Parent = CardContent,
+                })
+
+                create("TextLabel", {
+                    Size = UDim2.new(1, -110, 1, 0),
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = labelTxt,
+                    TextColor3 = Theme.TextPrimary,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    ZIndex = 5,
+                    Parent = row,
+                })
+
+                local initCol = stateColors[stateName] or Theme.TextMuted
+
+                local pill = create("Frame", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, 0, 0.5, 0),
+                    Size = UDim2.fromOffset(0, 22),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundColor3 = initCol,
+                    BackgroundTransparency = 0.84,
+                    ZIndex = 6,
+                    Parent = row,
+                })
+                addCorner(pill, 99)
+                local pillStroke = addStroke(pill, initCol, 0.52, 1)
+                addPadding(pill, 0, 10, 0, 8)
+                create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 6),
+                    Parent = pill,
+                })
+
+                local dot = create("Frame", {
+                    LayoutOrder = 1,
+                    Size = UDim2.fromOffset(6, 6),
+                    BackgroundColor3 = initCol,
+                    BorderSizePixel = 0,
+                    ZIndex = 7,
+                    Parent = pill,
+                })
+                create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = dot })
+                addCorner(dot, 99)
+
+                local pillLbl = create("TextLabel", {
+                    LayoutOrder = 2,
+                    Size = UDim2.fromOffset(0, 16),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = tostring(statusTxt),
+                    TextColor3 = initCol,
+                    TextSize = 11,
+                    ZIndex = 7,
+                    Parent = pill,
+                })
+
+                local BadgeHandle = { Status = statusTxt, State = stateName }
+                function BadgeHandle:Set(newText, newState)
+                    self.Status = tostring(newText or self.Status)
+                    pillLbl.Text = self.Status
+                    if newState then
+                        local col = (typeof(newState) == "Color3") and newState or (stateColors[tostring(newState):lower()] or Theme.TextMuted)
+                        self.State = newState
+                        tween(pill, 0.16, { BackgroundColor3 = col })
+                        tween(pillStroke, 0.16, { Color = col })
+                        tween(dot, 0.16, { BackgroundColor3 = col })
+                        tween(pillLbl, 0.16, { TextColor3 = col })
+                    end
+                end
+                function BadgeHandle:Get() return self.Status, self.State end
+
+                registerRow(labelTxt .. " " .. tostring(statusTxt), row)
+                return BadgeHandle
+            end
+
+            --------------------------------------------------------------------
+            -- Component 9: Label / Info Row
             --------------------------------------------------------------------
             function Section:AddLabel(text)
                 local lbl = create("TextLabel", {
