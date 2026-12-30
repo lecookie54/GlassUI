@@ -1,5 +1,5 @@
 --[[
-    SynoraHub — Exemple complet GlassUI v4.0 (Key Loader + Composants Farm + Helpers Hub)
+    SynoraHub — Exemple complet GlassUI v4.3 (Key Loader + Farm + 3D Skin Changer Option B + Minimize Pill/Icon)
     Clés de test :
       - "SYNORA-PREMIUM" : accès Premium (footer sans timer de clé)
       - "SYNORA-FREE"    : accès Free avec timer 11h 42m dans le footer
@@ -22,6 +22,7 @@ local function launchMainHub(keyInfo)
         PerGameConfig = true,   -- Sauvegarde automatique par game.PlaceId
         AutoLoad = true,        -- Charge automatiquement le dernier profil sauvegardé pour ce jeu
         FloatingButton = "Auto", -- "Auto" (toujours visible sur mobile/tactile), true (quand masqué), "Always", ou false
+        MinimizeStyle = "Pill",  -- "Pill" (pilule compacte 248×42) ou "Icon" (bouton carré flottant 44×44)
         DefaultProfile = "Default",
         Profiles = { "Default", "Farm", "Boss" },
         IsPremium = keyInfo.IsPremium ~= false,
@@ -422,28 +423,30 @@ local function launchMainHub(keyInfo)
         Flag = "SelectedSkin",
         Categories = { "Knives", "Guns" },
         Rarities = {
-            { Name = "Godly",   Color = Color3.fromRGB(236, 72, 153) },
-            { Name = "Ancient", Color = Color3.fromRGB(139, 92, 246) },
-            { Name = "Unique",  Color = Color3.fromRGB(249, 115, 22) },
-            { Name = "Vintage", Color = Color3.fromRGB(234, 179, 8) },
-            { Name = "Custom",  Color = Color3.fromRGB(56, 189, 248) },
+            { Name = "Unique",    Color = Color3.fromRGB(249, 115, 22) },
+            { Name = "Ancient",   Color = Color3.fromRGB(139, 92, 246) },
+            { Name = "Godly",     Color = Color3.fromRGB(236, 72, 153) },
+            { Name = "Vintage",   Color = Color3.fromRGB(234, 179, 8) },
+            { Name = "Legendary", Color = Color3.fromRGB(239, 68, 68) },
+            { Name = "Custom",    Color = Color3.fromRGB(56, 189, 248) },
         },
         Columns = 4,
         AutoRotate = true,
         AutoEquip = true,
         Skins = {
-            { Id = "karambit_fade",   Name = "Karambit",      Category = "Knives", Rarity = "Custom",  BuildModel = buildKarambitFade, Zoom = 0.98 },
-            { Id = "classic_sword",   Name = "Classic Sword", Category = "Knives", Rarity = "Vintage", BuildModel = buildClassicSword, RotationOffset = CFrame.Angles(0, 0, math.rad(-55)), Zoom = 0.98 },
-            { Id = "default_knife",   Name = "Default Knife", Category = "Knives", Rarity = "Unique",  BuildModel = buildDefaultKnife, RotationOffset = CFrame.Angles(0, 0, math.rad(-55)), Zoom = 0.98 },
-            { Id = "cyber_katana",    Name = "Cyber Katana",  Category = "Knives", Rarity = "Godly",   BuildModel = buildCyberKatana,  RotationOffset = CFrame.Angles(0, 0, math.rad(-52)), Zoom = 1.00 },
-            { Id = "crimson_edge",    Name = "Crimson Edge",  Category = "Knives", Rarity = "Godly",   BuildModel = buildNeonDagger(Color3.fromRGB(236, 72, 153), Color3.fromRGB(244, 114, 182)), RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
-            { Id = "void_fang",       Name = "Void Fang",     Category = "Knives", Rarity = "Ancient", BuildModel = buildNeonDagger(Color3.fromRGB(139, 92, 246), Color3.fromRGB(167, 139, 250)), RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
-            { Id = "solar_blade",     Name = "Solar Blade",   Category = "Knives", Rarity = "Unique",  BuildModel = buildNeonDagger(Color3.fromRGB(249, 115, 22), Color3.fromRGB(251, 191, 36)),  RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
-            { Id = "frost_shard",     Name = "Frost Shard",   Category = "Knives", Rarity = "Custom",  BuildModel = buildNeonDagger(Color3.fromRGB(56, 189, 248), Color3.fromRGB(186, 230, 253)), RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
-            { Id = "phantom_pistol",  Name = "Phantom",       Category = "Guns",   Rarity = "Ancient", BuildModel = buildPhantomPistol, RotationOffset = CFrame.Angles(0, math.rad(90), 0), Zoom = 1.00 },
-            { Id = "solar_rifle",     Name = "Solar Rifle",   Category = "Guns",   Rarity = "Unique",  BuildModel = buildSolarRifle,    RotationOffset = CFrame.Angles(0, math.rad(90), 0), Zoom = 1.00 },
-            { Id = "rose_deagle",     Name = "Rose Deagle",   Category = "Guns",   Rarity = "Godly",   BuildModel = buildColorPistol(Color3.fromRGB(236, 72, 153)), RotationOffset = CFrame.Angles(0, math.rad(90), 0) },
-            { Id = "gold_luger",      Name = "Gold Luger",    Category = "Guns",   Rarity = "Vintage", BuildModel = buildColorPistol(Color3.fromRGB(234, 179, 8)),  RotationOffset = CFrame.Angles(0, math.rad(90), 0) },
+            { Id = "karambit_fade",   Name = "Karambit",      Category = "Knives", Rarity = "Custom",    BuildModel = buildKarambitFade, Zoom = 0.98 },
+            { Id = "classic_sword",   Name = "Classic Sword", Category = "Knives", Rarity = "Vintage",   BuildModel = buildClassicSword, RotationOffset = CFrame.Angles(0, 0, math.rad(-55)), Zoom = 0.98 },
+            { Id = "default_knife",   Name = "Default Knife", Category = "Knives", Rarity = "Unique",    BuildModel = buildDefaultKnife, RotationOffset = CFrame.Angles(0, 0, math.rad(-55)), Zoom = 0.98 },
+            { Id = "cyber_katana",    Name = "Cyber Katana",  Category = "Knives", Rarity = "Godly",     BuildModel = buildCyberKatana,  RotationOffset = CFrame.Angles(0, 0, math.rad(-52)), Zoom = 1.00 },
+            { Id = "crimson_edge",    Name = "Crimson Edge",  Category = "Knives", Rarity = "Godly",     BuildModel = buildNeonDagger(Color3.fromRGB(236, 72, 153), Color3.fromRGB(244, 114, 182)), RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
+            { Id = "void_fang",       Name = "Void Fang",     Category = "Knives", Rarity = "Ancient",   BuildModel = buildNeonDagger(Color3.fromRGB(139, 92, 246), Color3.fromRGB(167, 139, 250)), RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
+            { Id = "inferno_fang",    Name = "Inferno Fang",  Category = "Knives", Rarity = "Legendary", BuildModel = buildNeonDagger(Color3.fromRGB(239, 68, 68),  Color3.fromRGB(252, 165, 165)), RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
+            { Id = "frost_shard",     Name = "Frost Shard",   Category = "Knives", Rarity = "Custom",    BuildModel = buildNeonDagger(Color3.fromRGB(56, 189, 248), Color3.fromRGB(186, 230, 253)), RotationOffset = CFrame.Angles(0, 0, math.rad(-52)) },
+            { Id = "phantom_pistol",  Name = "Phantom",       Category = "Guns",   Rarity = "Ancient",   BuildModel = buildPhantomPistol, RotationOffset = CFrame.Angles(0, math.rad(90), 0), Zoom = 1.00 },
+            { Id = "solar_rifle",     Name = "Solar Rifle",   Category = "Guns",   Rarity = "Unique",    BuildModel = buildSolarRifle,    RotationOffset = CFrame.Angles(0, math.rad(90), 0), Zoom = 1.00 },
+            { Id = "rose_deagle",     Name = "Rose Deagle",   Category = "Guns",   Rarity = "Godly",     BuildModel = buildColorPistol(Color3.fromRGB(236, 72, 153)), RotationOffset = CFrame.Angles(0, math.rad(90), 0) },
+            { Id = "gold_luger",      Name = "Gold Luger",    Category = "Guns",   Rarity = "Vintage",   BuildModel = buildColorPistol(Color3.fromRGB(234, 179, 8)),  RotationOffset = CFrame.Angles(0, math.rad(90), 0) },
+            { Id = "ruby_revolver",   Name = "Ruby Revolver", Category = "Guns",   Rarity = "Legendary", BuildModel = buildColorPistol(Color3.fromRGB(239, 68, 68)),  RotationOffset = CFrame.Angles(0, math.rad(90), 0) },
         },
         OnSelect = function(skin)
             print("[SynoraHub Skins] Preview:", skin.Name, skin.Rarity)
@@ -525,6 +528,15 @@ local function launchMainHub(keyInfo)
         Suffix = "×",
         Callback = function(val)
             Hub:SetScale(val)
+        end,
+    })
+    InfoCard:AddDropdown({
+        Name = "Minimize style",
+        Flag = "MinimizeStyle",
+        Options = { "Pill", "Icon" },
+        Default = "Pill",
+        Callback = function(style)
+            Hub:SetMinimizeStyle(style)
         end,
     })
     InfoCard:AddLabel("SynoraHub · GlassUI v" .. GlassUI.Version .. " — PlaceId: " .. Hub.PlaceId)
