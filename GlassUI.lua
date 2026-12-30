@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "4.2.0",
+    Version = "4.3.0",
     Windows = {},
 }
 
@@ -80,6 +80,8 @@ local LucideIcons = {
     ["loader-2"]       = "rbxassetid://10723433935",
     ["lock"]           = "rbxassetid://10723434711",
     ["map-pin"]        = "rbxassetid://10734886004",
+    ["maximize-2"]     = "rbxassetid://10734886496",
+    ["minimize-2"]     = "rbxassetid://10734895530",
     ["minus"]          = "rbxassetid://10734896206",
     ["moon"]           = "rbxassetid://10734897102",
     ["move"]           = "rbxassetid://10734900011",
@@ -90,6 +92,7 @@ local LucideIcons = {
     ["pin"]            = "rbxassetid://120978111007514",
     ["pin-off"]        = "rbxassetid://127696372451750",
     ["play"]           = "rbxassetid://10734923549",
+    ["plus"]           = "rbxassetid://10734924532",
     ["power"]          = "rbxassetid://10734930466",
     ["refresh-cw"]     = "rbxassetid://10734933222",
     ["rocket"]         = "rbxassetid://10734934585",
@@ -849,6 +852,7 @@ function GlassUI:CreateWindow(options)
     local autoLoadConfig  = options.AutoLoad == true
     local floatingBtnMode = options.FloatingButton -- nil / "Auto" / true / false
     if floatingBtnMode == nil then floatingBtnMode = "Auto" end
+    local minimizeStyle   = (tostring(options.MinimizeStyle or "Pill"):lower() == "icon") and "Icon" or "Pill"
 
     local placeIdStr = "Universal"
     pcall(function()
@@ -907,6 +911,7 @@ function GlassUI:CreateWindow(options)
         Loops = {},
         Visible = true,
         Minimized = false,
+        MinimizeStyle = minimizeStyle,
         Pinned = false,
         Destroyed = false,
         CurrentProfile = defaultProfile,
@@ -1342,7 +1347,7 @@ function GlassUI:CreateWindow(options)
         ZIndex = 2,
         Parent = RootWrapper,
     })
-    addCorner(MainFrame, 15)
+    local MainCorner = addCorner(MainFrame, 15)
     -- Crisp luminous 1px top-lit Liquid Glass outer border (rgba 0.26 top -> 0.16 bottom)
     addGlassRim(MainFrame, 0.72, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.15)
 
@@ -1451,7 +1456,7 @@ function GlassUI:CreateWindow(options)
         Parent = MainFrame,
     })
 
-    create("Frame", {
+    local HeaderDivider = create("Frame", {
         Name = "HeaderDivider",
         Position = UDim2.new(0, 0, 1, -1),
         Size = UDim2.new(1, 0, 0, 1),
@@ -1462,7 +1467,7 @@ function GlassUI:CreateWindow(options)
         Parent = Header,
     })
 
-    -- Brand Area (Real Neon Blue S ImageLogo + Title)
+    -- Brand Area (Real Neon Blue S ImageLogo + Title + Minimized Activity Dot)
     local BrandFrame = create("Frame", {
         Name = "Brand",
         Position = UDim2.fromOffset(14, 0),
@@ -1483,7 +1488,7 @@ function GlassUI:CreateWindow(options)
         ZIndex = 6,
         Parent = BrandFrame,
     })
-    addCorner(LogoBox, 9)
+    local LogoCorner = addCorner(LogoBox, 9)
     addStroke(LogoBox, Theme.Accent, 0.45, 1)
 
     create("ImageLabel", {
@@ -1543,11 +1548,28 @@ function GlassUI:CreateWindow(options)
         end)
     end
 
-    create("TextLabel", {
-        Name = "Title",
+    local BrandTextRow = create("Frame", {
+        Name = "BrandTextRow",
         AnchorPoint = Vector2.new(0, 0.5),
         Position = UDim2.new(0, 40, 0.5, 0),
         Size = UDim2.new(1, -44, 0, 24),
+        BackgroundTransparency = 1,
+        ZIndex = 6,
+        Parent = BrandFrame,
+    })
+    create("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 6),
+        Parent = BrandTextRow,
+    })
+
+    local TitleLabel = create("TextLabel", {
+        Name = "Title",
+        LayoutOrder = 1,
+        Size = UDim2.fromOffset(0, 24),
+        AutomaticSize = Enum.AutomaticSize.X,
         BackgroundTransparency = 1,
         FontFace = Theme.FontBold,
         Text = titleText,
@@ -1556,8 +1578,45 @@ function GlassUI:CreateWindow(options)
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         ZIndex = 6,
-        Parent = BrandFrame,
+        Parent = BrandTextRow,
     })
+    local TitleMaxConstraint = create("UISizeConstraint", {
+        MaxSize = Vector2.new(134, 24),
+        Parent = TitleLabel,
+    })
+
+    -- Blue glowing activity dot shown beside the title when minimized into compact pill
+    local PillActWrap = create("Frame", {
+        Name = "PillActivityDot",
+        LayoutOrder = 2,
+        Size = UDim2.fromOffset(10, 10),
+        BackgroundTransparency = 1,
+        Visible = false,
+        ZIndex = 6,
+        Parent = BrandTextRow,
+    })
+    local PillActHalo = create("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(18, 18),
+        BackgroundTransparency = 1,
+        Image = ASSETS.RadialGlow,
+        ImageColor3 = Theme.AccentBright,
+        ImageTransparency = 0.52,
+        ZIndex = 6,
+        Parent = PillActWrap,
+    })
+    local PillActCore = create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(6, 6),
+        BackgroundColor3 = Theme.AccentBright,
+        BorderSizePixel = 0,
+        ZIndex = 7,
+        Parent = PillActWrap,
+    })
+    create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = PillActCore })
+    addCorner(PillActCore, 99)
 
     ----------------------------------------------------------------------------
     -- Header Controls (Unified Profile+Save Pill, Search, Framed Stop All, Chrome)
@@ -1939,8 +1998,9 @@ function GlassUI:CreateWindow(options)
     end
 
     -- Unified Profile Selector + Save Pill (separated by thin 1px vertical divider)
+    local ProfilePill = nil
     if showProfileBar then
-        local ProfilePill = create("Frame", {
+        ProfilePill = create("Frame", {
             Name = "ProfileSavePill",
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.new(0, 0, 0.5, 0),
@@ -2062,9 +2122,10 @@ function GlassUI:CreateWindow(options)
     })
 
     -- Search Box ("Search features..." + crisp Ctrl K badge)
+    local SearchBox = nil
     local SearchInput
     if showSearch then
-        local SearchBox = create("Frame", {
+        SearchBox = create("Frame", {
             Name = "SearchBox",
             LayoutOrder = 1,
             Size = UDim2.fromOffset(214, 30),
@@ -2127,8 +2188,9 @@ function GlassUI:CreateWindow(options)
     end
 
     -- Framed "Stop all" Glass Pill (10px corner, crisp 1px luminous border)
+    local StopBtn = nil
     if showStopAll then
-        local StopBtn = create("TextButton", {
+        StopBtn = create("TextButton", {
             Name = "StopAllPill",
             LayoutOrder = 2,
             Size = UDim2.fromOffset(92, 30),
@@ -2211,10 +2273,10 @@ function GlassUI:CreateWindow(options)
         connect(btn.MouseButton1Click, function()
             onClick(setIcoColor, ico)
         end)
-        return btn, setIcoColor
+        return btn, setIcoColor, ico
     end
 
-    makeChromeBtn("pin", 15, 3, 45, function(setIcoColor, ico)
+    local PinBtn = makeChromeBtn("pin", 15, 3, 45, function(setIcoColor, ico)
         Window.Pinned = not Window.Pinned
         ico.Image = resolveIconAsset(Window.Pinned and "pin-off" or "pin")
         setIcoColor(Window.Pinned and Theme.AccentBright or Theme.KeycapText, true)
@@ -2226,21 +2288,278 @@ function GlassUI:CreateWindow(options)
     end)
 
     local BodyContainer
-    makeChromeBtn("minus", 15, 4, 0, function()
+    local PillWidth, PillHeight = 248, 42
+    local syncDragTargetPos -- forward declared so minimize/restore clamping syncs drag state
+
+    -- Helper: keeps RootWrapper cleanly inside the viewport whenever expanding or shrinking
+    local function clampWindowPosition(targetW, targetH, basePos)
+        local vp = ScreenGui.AbsoluteSize
+        if vp.X <= 0 or vp.Y <= 0 then
+            return basePos or RootWrapper.Position
+        end
+        local s = Window._targetScale or 1
+        local halfW = (targetW * s) * 0.5
+        local halfH = (targetH * s) * 0.5
+        local margin = 12
+        local p = basePos or RootWrapper.Position
+        local cx = p.X.Scale * vp.X + p.X.Offset
+        local cy = p.Y.Scale * vp.Y + p.Y.Offset
+        local clampedX = math.clamp(cx, halfW + margin, math.max(halfW + margin, vp.X - halfW - margin))
+        local clampedY = math.clamp(cy, halfH + margin, math.max(halfH + margin, vp.Y - halfH - margin))
+        return UDim2.new(0.5, clampedX - vp.X * 0.5, 0.5, clampedY - vp.Y * 0.5)
+    end
+
+    -- Bonus Ultra-Compact 44x44 Floating Icon Button (used when MinimizeStyle == "Icon")
+    local MiniIconWrap = create("Frame", {
+        Name = "MiniIconButton",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, 42, 0.5, 0),
+        Size = UDim2.fromOffset(44, 44),
+        BackgroundTransparency = 1,
+        Visible = false,
+        ZIndex = 160,
+        Parent = ScreenGui,
+    })
+    addDropShadow(MiniIconWrap, 0.34, 18, 159)
+    local MiniIconScale = create("UIScale", { Scale = 1, Parent = MiniIconWrap })
+
+    local MiniIconBtn = create("TextButton", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.fromRGB(11, 17, 29),
+        BackgroundTransparency = 0.08,
+        AutoButtonColor = false,
+        ClipsDescendants = true,
+        Text = "",
+        ZIndex = 161,
+        Parent = MiniIconWrap,
+    })
+    addCorner(MiniIconBtn, 13)
+    addGlassRim(MiniIconBtn, 0.45, 0.78, Theme.AccentBright, Theme.WindowBorderBottom, 1.25)
+
+    create("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(54, 54),
+        BackgroundTransparency = 1,
+        Image = ASSETS.RadialGlow,
+        ImageColor3 = Theme.Accent,
+        ImageTransparency = 0.56,
+        ZIndex = 161,
+        Parent = MiniIconBtn,
+    })
+
+    if resolvedLogoImg and #tostring(resolvedLogoImg) > 0 then
+        create("ImageLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(26, 26),
+            BackgroundTransparency = 1,
+            Image = resolveIconAsset(resolvedLogoImg),
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 162,
+            Parent = MiniIconBtn,
+        })
+    else
+        create("TextLabel", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontBold,
+            Text = options.LogoText or string.sub(titleText, 1, 1):upper(),
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            TextSize = 20,
+            ZIndex = 162,
+            Parent = MiniIconBtn,
+        })
+    end
+
+    local MiniIconActDot = create("Frame", {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -5, 0, 5),
+        Size = UDim2.fromOffset(7, 7),
+        BackgroundColor3 = Theme.AccentBright,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 163,
+        Parent = MiniIconBtn,
+    })
+    addCorner(MiniIconActDot, 99)
+
+    connect(MiniIconBtn.MouseEnter, function()
+        tween(MiniIconScale, 0.14, { Scale = 1.07 }, Enum.EasingStyle.Quint)
+    end)
+    connect(MiniIconBtn.MouseLeave, function()
+        tween(MiniIconScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quint)
+    end)
+
+    -- Draggable 44x44 Mini Icon (single click restores full hub)
+    do
+        local mDrag, mStart, mOrigin, mMoved = false, nil, nil, false
+        connect(MiniIconBtn.InputBegan, function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                mDrag = true
+                mMoved = false
+                mStart = input.Position
+                mOrigin = MiniIconWrap.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        mDrag = false
+                        if not mMoved and Window.Minimized then
+                            Window:SetMinimized(false)
+                        end
+                    end
+                end)
+            end
+        end)
+        connect(UserInputService.InputChanged, function(input)
+            if not mDrag then return end
+            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+                local delta = input.Position - mStart
+                if delta.Magnitude > 6 then mMoved = true end
+                local vp = ScreenGui.AbsoluteSize
+                local nx = mOrigin.X.Scale * vp.X + mOrigin.X.Offset + delta.X
+                local ny = mOrigin.Y.Scale * vp.Y + mOrigin.Y.Offset + delta.Y
+                nx = math.clamp(nx, 28, math.max(28, vp.X - 28))
+                ny = math.clamp(ny, 28, math.max(28, vp.Y - 28))
+                MiniIconWrap.Position = UDim2.new(0, nx, 0, ny)
+            end
+        end)
+    end
+
+    local function hasAnyActiveToggle()
+        for _, tab in ipairs(Window.Tabs) do
+            if (tab._activeToggleCount or 0) > 0 then return true end
+        end
+        for _, tog in ipairs(Window.Toggles) do
+            if tog:Get() then return true end
+        end
+        return false
+    end
+
+    function Window:_refreshGlobalActivity()
+        local active = hasAnyActiveToggle()
+        PillActWrap.Visible = active and Window.Minimized and (Window.MinimizeStyle == "Pill")
+        MiniIconActDot.Visible = active
+    end
+
+    local MinBtn, _, MinIcon
+    local function setSecondaryHeaderVisible(vis)
+        HeaderDivider.Visible = vis
+        if ProfilePill then ProfilePill.Visible = vis end
+        if SearchBox then SearchBox.Visible = vis end
+        if StopBtn then StopBtn.Visible = vis end
+        if PinBtn then PinBtn.Visible = vis end
+    end
+
+    local function applyFullHeaderLayout()
+        setSecondaryHeaderVisible(true)
+        Header.Size = UDim2.new(1, 0, 0, HeaderHeight)
+        BrandFrame.Position = UDim2.fromOffset(14, 0)
+        BrandFrame.Size = UDim2.new(0, SidebarWidth - 14, 1, 0)
+        LogoBox.Size = UDim2.fromOffset(32, 32)
+        LogoCorner.CornerRadius = UDim.new(0, 9)
+        LogoImg.Size = UDim2.fromOffset(25, 25)
+        BrandTextRow.Position = UDim2.new(0, 40, 0.5, 0)
+        BrandTextRow.Size = UDim2.new(1, -44, 0, 24)
+        TitleLabel.TextSize = 17
+        TitleMaxConstraint.MaxSize = Vector2.new(134, 24)
+        HeaderControls.Position = UDim2.fromOffset(SidebarWidth + 16, 0)
+        HeaderControls.Size = UDim2.new(1, -(SidebarWidth + 30), 1, 0)
+        RightGroup.Size = UDim2.fromOffset(460, 30)
+        if MinIcon then MinIcon.Image = resolveIconAsset("minus") end
+    end
+
+    local function applyPillHeaderLayout()
+        setSecondaryHeaderVisible(false)
+        Header.Size = UDim2.new(1, 0, 0, PillHeight)
+        BrandFrame.Position = UDim2.fromOffset(10, 0)
+        BrandFrame.Size = UDim2.new(1, -76, 1, 0)
+        LogoBox.Size = UDim2.fromOffset(26, 26)
+        LogoCorner.CornerRadius = UDim.new(0, 8)
+        LogoImg.Size = UDim2.fromOffset(20, 20)
+        BrandTextRow.Position = UDim2.new(0, 34, 0.5, 0)
+        BrandTextRow.Size = UDim2.new(1, -38, 0, 22)
+        TitleLabel.TextSize = 14
+        TitleMaxConstraint.MaxSize = Vector2.new(118, 22)
+        HeaderControls.Position = UDim2.fromOffset(0, 0)
+        HeaderControls.Size = UDim2.new(1, -8, 1, 0)
+        RightGroup.Size = UDim2.fromOffset(62, 30)
+        if MinIcon then MinIcon.Image = resolveIconAsset("maximize-2") end
+    end
+
+    function Window:SetMinimized(state)
+        if Window.Destroyed then return end
+        state = state == true
         closeActiveDropdown()
-        Window.Minimized = not Window.Minimized
-        BlurCtrl:SetActive(not Window.Minimized and Window.Visible)
-        if Window.Minimized then
-            BodyContainer.Visible = false
-            tween(RootWrapper, 0.22, { Size = UDim2.fromOffset(windowSize.X.Offset, HeaderHeight) }, Enum.EasingStyle.Quint)
+        Window.Minimized = state
+        BlurCtrl:SetActive(not state and Window.Visible)
+
+        if state then
+            if BodyContainer then BodyContainer.Visible = false end
+            if Window.MinimizeStyle == "Icon" then
+                -- Ultra-compact 44x44 floating icon mode
+                local vp = ScreenGui.AbsoluteSize
+                local p = RootWrapper.Position
+                local curX = math.clamp(p.X.Scale * vp.X + p.X.Offset, 32, math.max(32, vp.X - 32))
+                local curY = math.clamp(p.Y.Scale * vp.Y + p.Y.Offset, 32, math.max(32, vp.Y - 32))
+                MiniIconWrap.Position = UDim2.new(0, curX, 0, curY)
+                MiniIconWrap.Visible = Window.Visible
+                MiniIconScale.Scale = 0.72
+                tween(MiniIconScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+                local targetS = Window._targetScale or 1
+                tween(UIScale, 0.16, { Scale = targetS * 0.90 }, Enum.EasingStyle.Quad)
+                task.delay(0.16, function()
+                    if Window.Minimized and Window.MinimizeStyle == "Icon" and RootWrapper then
+                        RootWrapper.Visible = false
+                    end
+                end)
+            else
+                -- Compact floating pill mode (~248x42)
+                MiniIconWrap.Visible = false
+                RootWrapper.Visible = Window.Visible
+                applyPillHeaderLayout()
+                local clampedPillPos = clampWindowPosition(PillWidth, PillHeight)
+                if syncDragTargetPos then syncDragTargetPos(clampedPillPos) end
+                tween(MainCorner, 0.22, { CornerRadius = UDim.new(0, 13) }, Enum.EasingStyle.Quint)
+                tween(RootWrapper, 0.24, {
+                    Size = UDim2.fromOffset(PillWidth, PillHeight),
+                    Position = clampedPillPos,
+                }, Enum.EasingStyle.Quint)
+            end
         else
-            tween(RootWrapper, 0.22, { Size = windowSize }, Enum.EasingStyle.Quint)
+            -- Smoothly restore full hub and clamp inside viewport so it never clips off-screen
+            MiniIconWrap.Visible = false
+            applyFullHeaderLayout()
+            local clampedFullPos = clampWindowPosition(windowSize.X.Offset, windowSize.Y.Offset)
+            if syncDragTargetPos then syncDragTargetPos(clampedFullPos) end
+            RootWrapper.Visible = Window.Visible
+            local targetS = Window._targetScale or 1
+            if UIScale.Scale < targetS * 0.98 then
+                tween(UIScale, 0.22, { Scale = targetS }, Enum.EasingStyle.Quint)
+            end
+            tween(MainCorner, 0.22, { CornerRadius = UDim.new(0, 15) }, Enum.EasingStyle.Quint)
+            tween(RootWrapper, 0.24, {
+                Size = windowSize,
+                Position = clampedFullPos,
+            }, Enum.EasingStyle.Quint)
             task.delay(0.10, function()
                 if not Window.Minimized and BodyContainer then
                     BodyContainer.Visible = true
                 end
             end)
         end
+        Window:_refreshGlobalActivity()
+    end
+
+    function Window:SetMinimizeStyle(style)
+        local normalized = (tostring(style or "Pill"):lower() == "icon") and "Icon" or "Pill"
+        Window.MinimizeStyle = normalized
+        if Window.Minimized then
+            Window:SetMinimized(true)
+        end
+    end
+
+    MinBtn, _, MinIcon = makeChromeBtn("minus", 15, 4, 0, function()
+        Window:SetMinimized(not Window.Minimized)
     end)
 
     makeChromeBtn("x", 15, 5, 0, function()
@@ -2248,19 +2567,27 @@ function GlassUI:CreateWindow(options)
     end)
 
     ----------------------------------------------------------------------------
-    -- Silky-Smooth Exponential Lerp Dragging via Header (Mouse + Touch)
+    -- Silky-Smooth Exponential Lerp Dragging via Header (Mouse + Touch + Pill Double-Click)
     ----------------------------------------------------------------------------
     do
         local dragging = false
         local dragStart, startPos
         local targetPos = RootWrapper.Position
         local lerping = false
+        local movedDuringDrag = false
+        local lastPillTapTime = 0
+
+        syncDragTargetPos = function(newPos)
+            targetPos = newPos
+            lerping = false
+        end
 
         connect(Header.InputBegan, function(input)
             if Window.Pinned then return end
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 closeActiveDropdown()
                 dragging = true
+                movedDuringDrag = false
                 dragStart = input.Position
                 startPos = RootWrapper.Position
                 targetPos = startPos
@@ -2268,6 +2595,15 @@ function GlassUI:CreateWindow(options)
                 input.Changed:Connect(function()
                     if input.UserInputState == Enum.UserInputState.End then
                         dragging = false
+                        if not movedDuringDrag and Window.Minimized and Window.MinimizeStyle == "Pill" then
+                            local now = os.clock()
+                            if (now - lastPillTapTime) <= 0.34 then
+                                lastPillTapTime = 0
+                                Window:SetMinimized(false)
+                            else
+                                lastPillTapTime = now
+                            end
+                        end
                     end
                 end)
             end
@@ -2277,6 +2613,9 @@ function GlassUI:CreateWindow(options)
             if not dragging then return end
             if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
                 local delta = input.Position - dragStart
+                if delta.Magnitude > 5 then
+                    movedDuringDrag = true
+                end
                 targetPos = UDim2.new(
                     startPos.X.Scale,
                     startPos.X.Offset + delta.X,
@@ -3167,6 +3506,11 @@ function GlassUI:CreateWindow(options)
         if FloatingBtnWrap then
             FloatingBtnWrap.Visible = alwaysShowFloating or (not state)
         end
+        if Window.Minimized and Window.MinimizeStyle == "Icon" then
+            RootWrapper.Visible = false
+            MiniIconWrap.Visible = state
+            return
+        end
         if state then
             RootWrapper.Visible = true
             local targetS = Window._targetScale or 1
@@ -3426,6 +3770,9 @@ function GlassUI:CreateWindow(options)
             local hasActive = Tab._activeToggleCount > 0
             tween(actCore, 0.18, { BackgroundTransparency = hasActive and 0 or 1 })
             tween(actHalo, 0.18, { ImageTransparency = hasActive and 0.58 or 1 })
+            if Window._refreshGlobalActivity then
+                Window:_refreshGlobalActivity()
+            end
         end
 
         connect(tabBtn.MouseEnter, function()
@@ -5153,7 +5500,7 @@ function GlassUI:CreateWindow(options)
         end
 
         ------------------------------------------------------------------------
-        -- 3D Skin Changer Showcase (Option A Split-View: 62% Browser | 38% 3D Inspector)
+        -- 3D Skin Changer Showcase (Option B: Compact Top 3D Banner + Wide 4-Col Grid)
         ------------------------------------------------------------------------
         function Tab:AddSkinChanger(scOpts)
             scOpts = scOpts or {}
@@ -5162,15 +5509,17 @@ function GlassUI:CreateWindow(options)
             local flag = scOpts.Flag or ("SkinChanger_" .. tabName)
             local categories = scOpts.Categories or { "All" }
             local rarities = scOpts.Rarities or {
-                { Name = "Godly",   Color = Color3.fromRGB(236, 72, 153) },
-                { Name = "Ancient", Color = Color3.fromRGB(139, 92, 246) },
-                { Name = "Unique",  Color = Color3.fromRGB(249, 115, 22) },
-                { Name = "Vintage", Color = Color3.fromRGB(234, 179, 8) },
-                { Name = "Custom",  Color = Color3.fromRGB(56, 189, 248) },
+                { Name = "Unique",    Color = Color3.fromRGB(249, 115, 22) },
+                { Name = "Ancient",   Color = Color3.fromRGB(139, 92, 246) },
+                { Name = "Godly",     Color = Color3.fromRGB(236, 72, 153) },
+                { Name = "Vintage",   Color = Color3.fromRGB(234, 179, 8) },
+                { Name = "Legendary", Color = Color3.fromRGB(239, 68, 68) },
+                { Name = "Custom",    Color = Color3.fromRGB(56, 189, 248) },
             }
             local skinsData = scOpts.Skins or {}
             local colsCount = math.clamp(scOpts.Columns or 4, 2, 5)
-            local viewHeight = scOpts.Height or 366
+            local viewHeight = scOpts.Height or 370
+            local bannerH = scOpts.BannerHeight or 124
             local isRotating = scOpts.AutoRotate ~= false
             local autoEquipEnabled = scOpts.AutoEquip == true
 
@@ -5189,6 +5538,32 @@ function GlassUI:CreateWindow(options)
             local function getRarityRank(rarityName)
                 if not rarityName then return 999 end
                 return rarityRankMap[tostring(rarityName):lower()] or 999
+            end
+
+            local function singularizeCategory(catName)
+                local s = tostring(catName or "")
+                local lower = s:lower()
+                local irregular = {
+                    knives      = "Knife",
+                    wolves      = "Wolf",
+                    staves      = "Staff",
+                    elves       = "Elf",
+                    leaves      = "Leaf",
+                    gloves      = "Glove",
+                    accessories = "Accessory",
+                    effects     = "Effect",
+                    radios      = "Radio",
+                    pets        = "Pet",
+                }
+                if irregular[lower] then return irregular[lower] end
+                if s:match("ies$") then
+                    return s:gsub("ies$", "y")
+                elseif s:match("ves$") then
+                    return s:gsub("ves$", "fe")
+                elseif s:match("s$") and not s:match("ss$") then
+                    return s:gsub("s$", "")
+                end
+                return s
             end
 
             -- Helper: safely builds & centers any 3D Roblox model around (0, 0, 0)
@@ -5268,9 +5643,9 @@ function GlassUI:CreateWindow(options)
                 return container, radius
             end
 
-            -- Split-View Root Container (62% Left Browser | 38% Right Sticky 3D Inspector)
+            -- Option B Root Container (Top Compact 3D Banner + Full-Width Filter Bar + Wide 4-Col Grid)
             local Root = create("Frame", {
-                Name = "SkinChangerSplit",
+                Name = "SkinChangerBannerLayout",
                 LayoutOrder = #fullStack:GetChildren() + 1,
                 Size = UDim2.new(1, 0, 0, viewHeight),
                 BackgroundTransparency = 1,
@@ -5278,273 +5653,84 @@ function GlassUI:CreateWindow(options)
                 Parent = fullStack,
             })
 
-            local LeftPane = create("Frame", {
-                Name = "BrowserPane",
-                Position = UDim2.fromScale(0, 0),
-                Size = UDim2.new(0.62, -6, 1, 0),
-                BackgroundTransparency = 1,
-                ZIndex = 4,
-                Parent = Root,
-            })
-
-            local RightPane = create("Frame", {
-                Name = "InspectorPane",
-                Position = UDim2.new(0.62, 6, 0, 0),
-                Size = UDim2.new(0.38, -6, 1, 0),
+            --------------------------------------------------------------------
+            -- 1. TOP HORIZONTAL 3D BANNER (Left 40% Viewport | Right 60% Info & Actions)
+            --------------------------------------------------------------------
+            local BannerCard = create("Frame", {
+                Name = "ShowcaseBanner",
+                Position = UDim2.fromOffset(0, 0),
+                Size = UDim2.new(1, 0, 0, bannerH),
                 BackgroundColor3 = Color3.fromRGB(13, 20, 34),
                 BackgroundTransparency = 0.28,
                 ClipsDescendants = true,
                 ZIndex = 4,
                 Parent = Root,
             })
-            addCorner(RightPane, 13)
-            addGlassRim(RightPane, 0.64, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+            addCorner(BannerCard, 13)
+            addGlassRim(BannerCard, 0.64, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
 
-            local InspSpec = create("Frame", {
-                Size = UDim2.new(1, -20, 0, 1),
-                Position = UDim2.fromOffset(10, 0),
+            local BannerSpec = create("Frame", {
+                Size = UDim2.new(1, -24, 0, 1),
+                Position = UDim2.fromOffset(12, 0),
                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BackgroundTransparency = 0.76,
                 BorderSizePixel = 0,
                 ZIndex = 8,
-                Parent = RightPane,
+                Parent = BannerCard,
             })
             create("UIGradient", {
                 Transparency = NumberSequence.new({
                     NumberSequenceKeypoint.new(0, 1),
-                    NumberSequenceKeypoint.new(0.2, 0),
-                    NumberSequenceKeypoint.new(0.8, 0),
+                    NumberSequenceKeypoint.new(0.18, 0),
+                    NumberSequenceKeypoint.new(0.82, 0),
                     NumberSequenceKeypoint.new(1, 1),
                 }),
-                Parent = InspSpec,
+                Parent = BannerSpec,
             })
 
-            --------------------------------------------------------------------
-            -- LEFT PANE: Categories + Search + Count + Sort + Rarities + Grid
-            --------------------------------------------------------------------
-            local TopBar = create("Frame", {
-                Name = "TopBar",
-                Size = UDim2.new(1, 0, 0, 28),
-                BackgroundTransparency = 1,
-                ZIndex = 5,
-                Parent = LeftPane,
-            })
-
-            local CatHolder = create("Frame", {
-                Size = UDim2.new(0, 146, 1, 0),
-                BackgroundTransparency = 1,
-                ZIndex = 5,
-                Parent = TopBar,
-            })
-            create("UIListLayout", {
-                FillDirection = Enum.FillDirection.Horizontal,
-                VerticalAlignment = Enum.VerticalAlignment.Center,
-                SortOrder = Enum.SortOrder.LayoutOrder,
-                Padding = UDim.new(0, 4),
-                Parent = CatHolder,
-            })
-
-            local RightTools = create("Frame", {
-                AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, 0, 0.5, 0),
-                Size = UDim2.new(1, -150, 1, 0),
-                BackgroundTransparency = 1,
-                ZIndex = 5,
-                Parent = TopBar,
-            })
-            create("UIListLayout", {
-                FillDirection = Enum.FillDirection.Horizontal,
-                HorizontalAlignment = Enum.HorizontalAlignment.Right,
-                VerticalAlignment = Enum.VerticalAlignment.Center,
-                SortOrder = Enum.SortOrder.LayoutOrder,
-                Padding = UDim.new(0, 5),
-                Parent = RightTools,
-            })
-
-            local CountLbl = create("TextLabel", {
-                LayoutOrder = 1,
-                Size = UDim2.fromOffset(0, 20),
-                AutomaticSize = Enum.AutomaticSize.X,
-                BackgroundTransparency = 1,
-                FontFace = Theme.FontMedium,
-                Text = "0 skins",
-                TextColor3 = Theme.TextMuted,
-                TextSize = 11,
-                ZIndex = 6,
-                Parent = RightTools,
-            })
-
-            local SkinSearchBox = create("Frame", {
-                LayoutOrder = 2,
-                Size = UDim2.fromOffset(124, 26),
-                BackgroundColor3 = Theme.SurfaceBg,
-                BackgroundTransparency = Theme.SurfaceTransparency,
-                ZIndex = 6,
-                Parent = RightTools,
-            })
-            addCorner(SkinSearchBox, 7)
-            local skinSearchStroke = addGlassRim(SkinSearchBox, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
-
-            local sIco = createIcon("search", 12, Theme.TextMuted, SkinSearchBox, 7)
-            sIco.AnchorPoint = Vector2.new(0, 0.5)
-            sIco.Position = UDim2.new(0, 8, 0.5, 0)
-
-            local SkinSearchInput = create("TextBox", {
-                Position = UDim2.fromOffset(24, 0),
-                Size = UDim2.new(1, -28, 1, 0),
-                BackgroundTransparency = 1,
-                FontFace = Theme.FontRegular,
-                PlaceholderText = "Search skins...",
-                PlaceholderColor3 = Theme.TextMuted,
-                Text = "",
-                TextColor3 = Theme.TextPrimary,
-                TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                ClearTextOnFocus = false,
-                ZIndex = 7,
-                Parent = SkinSearchBox,
-            })
-            connect(SkinSearchInput.Focused, function() tween(skinSearchStroke, 0.14, { Color = Theme.Accent }) end)
-            connect(SkinSearchInput.FocusLost, function() tween(skinSearchStroke, 0.14, { Color = Color3.fromRGB(255, 255, 255) }) end)
-
-            -- Sort Mode Button (cycles Default -> Rarity -> A-Z)
-            local SortBtn = create("TextButton", {
-                LayoutOrder = 3,
-                Size = UDim2.fromOffset(0, 26),
-                AutomaticSize = Enum.AutomaticSize.X,
-                BackgroundColor3 = Theme.SurfaceBg,
-                BackgroundTransparency = Theme.SurfaceTransparency,
-                AutoButtonColor = false,
-                Text = "",
-                ZIndex = 6,
-                Parent = RightTools,
-            })
-            addCorner(SortBtn, 7)
-            addGlassRim(SortBtn, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
-            addPadding(SortBtn, 0, 7, 0, 7)
-            create("UIListLayout", {
-                FillDirection = Enum.FillDirection.Horizontal,
-                VerticalAlignment = Enum.VerticalAlignment.Center,
-                SortOrder = Enum.SortOrder.LayoutOrder,
-                Padding = UDim.new(0, 4),
-                Parent = SortBtn,
-            })
-            local sortIco = createIcon("arrow-up-down", 11, Theme.TextSecondary, SortBtn, 7)
-            sortIco.LayoutOrder = 1
-            local sortLbl = create("TextLabel", {
-                LayoutOrder = 2,
-                Size = UDim2.fromOffset(0, 18),
-                AutomaticSize = Enum.AutomaticSize.X,
-                BackgroundTransparency = 1,
-                FontFace = Theme.FontSemiBold,
-                Text = "Sort",
-                TextColor3 = Theme.TextSecondary,
-                TextSize = 11,
-                ZIndex = 7,
-                Parent = SortBtn,
-            })
-
-            -- Row 2: Rarity + ★ Favorites Filter Pills (horizontal scroll if needed)
-            local RarityScroll = create("ScrollingFrame", {
-                Name = "Rarities",
-                Position = UDim2.fromOffset(0, 34),
-                Size = UDim2.new(1, 0, 0, 26),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ScrollBarThickness = 0,
-                ScrollingDirection = Enum.ScrollingDirection.X,
-                AutomaticCanvasSize = Enum.AutomaticSize.X,
-                CanvasSize = UDim2.fromOffset(0, 0),
-                ZIndex = 5,
-                Parent = LeftPane,
-            })
-            create("UIListLayout", {
-                FillDirection = Enum.FillDirection.Horizontal,
-                VerticalAlignment = Enum.VerticalAlignment.Center,
-                SortOrder = Enum.SortOrder.LayoutOrder,
-                Padding = UDim.new(0, 5),
-                Parent = RarityScroll,
-            })
-
-            -- Row 3: Scrollable 4-Column 3D Card Grid (generous bottom padding + ClipsDescendants)
-            local GridScroll = create("ScrollingFrame", {
-                Name = "SkinsGridScroll",
-                Position = UDim2.fromOffset(0, 66),
-                Size = UDim2.new(1, 0, 1, -66),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ScrollBarThickness = 3,
-                ScrollBarImageColor3 = Theme.Accent,
-                ScrollBarImageTransparency = 0.35,
-                CanvasSize = UDim2.fromOffset(0, 0),
-                ClipsDescendants = true,
-                ZIndex = 5,
-                Parent = LeftPane,
-            })
-            addPadding(GridScroll, 3, 6, 18, 2)
-
-            local gridPad = 7
-            local cellWScale = 1 / colsCount
-            local cellWOff = math.floor((colsCount - 1) * gridPad / colsCount)
-            local cardH = colsCount >= 4 and 98 or 112
-            local GridLayout = create("UIGridLayout", {
-                CellSize = UDim2.new(cellWScale, -cellWOff, 0, cardH),
-                CellPadding = UDim2.fromOffset(gridPad, gridPad),
-                SortOrder = Enum.SortOrder.LayoutOrder,
-                Parent = GridScroll,
-            })
-
-            local function syncGridCanvas()
-                GridScroll.CanvasSize = UDim2.fromOffset(0, GridLayout.AbsoluteContentSize.Y + 24)
-            end
-            connect(GridLayout:GetPropertyChangedSignal("AbsoluteContentSize"), syncGridCanvas)
-
-            --------------------------------------------------------------------
-            -- RIGHT PANE: Sticky 3D Showcase Inspector
-            --------------------------------------------------------------------
+            -- Left ~40% of Banner: 3D Viewport Stage + Rarity Halo + Corner Controls
             local StageArea = create("Frame", {
                 Name = "ViewportStage",
-                Size = UDim2.new(1, 0, 0, 182),
+                Position = UDim2.fromScale(0, 0),
+                Size = UDim2.new(0.40, 0, 1, 0),
                 BackgroundColor3 = Color3.fromRGB(9, 14, 24),
-                BackgroundTransparency = 0.40,
+                BackgroundTransparency = 0.42,
                 ClipsDescendants = true,
                 ZIndex = 5,
-                Parent = RightPane,
+                Parent = BannerCard,
             })
 
-            -- Soft radial rarity glow behind the 3D weapon
             local StageGlow = create("ImageLabel", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromScale(0.5, 0.5),
-                Size = UDim2.fromOffset(230, 195),
+                Size = UDim2.fromOffset(210, 140),
                 BackgroundTransparency = 1,
                 Image = ASSETS.RadialGlow,
                 ImageColor3 = Theme.Accent,
-                ImageTransparency = 0.72,
+                ImageTransparency = 0.68,
                 ZIndex = 5,
                 Parent = StageArea,
             })
 
-            -- High-contrast studio lighting ViewportFrame
             local MainViewport = create("ViewportFrame", {
                 Name = "InspectorViewport3D",
                 Size = UDim2.fromScale(1, 1),
                 BackgroundTransparency = 1,
-                Ambient = Color3.fromRGB(145, 165, 198),
+                Ambient = Color3.fromRGB(150, 170, 202),
                 LightColor = Color3.fromRGB(255, 255, 255),
                 LightDirection = Vector3.new(-1.2, -1.6, -0.8),
                 ZIndex = 6,
                 Parent = StageArea,
             })
             local MainWorld = create("WorldModel", { Name = "World", Parent = MainViewport })
-            local MainCam = create("Camera", { FieldOfView = 35, Parent = MainViewport })
+            local MainCam = create("Camera", { FieldOfView = 34, Parent = MainViewport })
             MainViewport.CurrentCamera = MainCam
 
-            -- Top-Right Explicit Controls: Pause/Play Spin + Reset Camera
+            -- Discreet top-right viewport controls (Pause/Play rotation + Reset camera)
             local StageControls = create("Frame", {
                 AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.new(1, -8, 0, 8),
-                Size = UDim2.fromOffset(54, 24),
+                Position = UDim2.new(1, -7, 0, 7),
+                Size = UDim2.fromOffset(48, 22),
                 BackgroundTransparency = 1,
                 ZIndex = 8,
                 Parent = StageArea,
@@ -5559,9 +5745,9 @@ function GlassUI:CreateWindow(options)
             local function makeMiniStageBtn(iconName, order, onClick)
                 local b = create("TextButton", {
                     LayoutOrder = order,
-                    Size = UDim2.fromOffset(24, 24),
+                    Size = UDim2.fromOffset(22, 22),
                     BackgroundColor3 = Theme.SurfaceBg,
-                    BackgroundTransparency = 0.91,
+                    BackgroundTransparency = 0.90,
                     AutoButtonColor = false,
                     Text = "",
                     ZIndex = 8,
@@ -5569,15 +5755,15 @@ function GlassUI:CreateWindow(options)
                 })
                 addCorner(b, 6)
                 addStroke(b, Theme.Border, 0.80, 1)
-                local ic, setIc = createIcon(iconName, 12, Theme.KeycapText, b, 9)
+                local ic, setIc = createIcon(iconName, 11, Theme.KeycapText, b, 9)
                 ic.AnchorPoint = Vector2.new(0.5, 0.5)
                 ic.Position = UDim2.fromScale(0.5, 0.5)
                 connect(b.MouseEnter, function()
-                    tween(b, 0.12, { BackgroundTransparency = 0.84 })
+                    tween(b, 0.12, { BackgroundTransparency = 0.82 })
                     setIc(Color3.fromRGB(255, 255, 255), true)
                 end)
                 connect(b.MouseLeave, function()
-                    tween(b, 0.12, { BackgroundTransparency = 0.91 })
+                    tween(b, 0.12, { BackgroundTransparency = 0.90 })
                     setIc(Theme.KeycapText, true)
                 end)
                 connect(b.MouseButton1Click, function() onClick(ic, setIc) end)
@@ -5587,7 +5773,7 @@ function GlassUI:CreateWindow(options)
             local defaultYaw, defaultPitch = math.rad(25), math.rad(10)
             local orbitYaw, orbitPitch = defaultYaw, defaultPitch
             local targetYaw, targetPitch = defaultYaw, defaultPitch
-            local baseCamDist = 5
+            local baseCamDist = 4.6
             local zoomFactor, targetZoom = 1, 1
             local orbiting, lastOrbitPos = false, nil
 
@@ -5604,84 +5790,67 @@ function GlassUI:CreateWindow(options)
                 targetZoom = 1
             end)
 
-            -- Discreet bottom-left hint
             local OrbitHint = create("TextLabel", {
                 AnchorPoint = Vector2.new(0, 1),
-                Position = UDim2.new(0, 10, 1, -7),
-                Size = UDim2.fromOffset(120, 14),
+                Position = UDim2.new(0, 9, 1, -6),
+                Size = UDim2.fromOffset(105, 13),
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontMedium,
                 Text = "Drag to rotate",
                 TextColor3 = Color3.fromRGB(100, 116, 139),
-                TextSize = 10,
+                TextSize = 9,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 ZIndex = 8,
                 Parent = StageArea,
             })
 
-            -- Divider below 3D stage
+            -- Vertical 1px divider between 3D stage and info pane
             create("Frame", {
-                Position = UDim2.fromOffset(0, 182),
-                Size = UDim2.new(1, 0, 0, 1),
+                Position = UDim2.new(0.40, 0, 0, 0),
+                Size = UDim2.new(0, 1, 1, 0),
                 BackgroundColor3 = Theme.Border,
                 BackgroundTransparency = 0.88,
                 BorderSizePixel = 0,
                 ZIndex = 6,
-                Parent = RightPane,
+                Parent = BannerCard,
             })
 
-            -- Inspector Info + Controls Section
+            -- Right ~60% of Banner: Name + Rarity (Row 1), Actions (Row 2), Loadout + Auto-Equip (Row 3)
             local InspBody = create("Frame", {
-                Position = UDim2.fromOffset(0, 183),
-                Size = UDim2.new(1, 0, 1, -183),
+                Name = "BannerInfoPane",
+                Position = UDim2.new(0.40, 1, 0, 0),
+                Size = UDim2.new(0.60, -1, 1, 0),
                 BackgroundTransparency = 1,
                 ZIndex = 5,
-                Parent = RightPane,
+                Parent = BannerCard,
             })
-            addPadding(InspBody, 10, 12, 10, 12)
+            addPadding(InspBody, 11, 14, 10, 14)
 
-            local InspNameLbl = create("TextLabel", {
+            -- Row 1: Skin Name + Rarity Badge on the same top line
+            local HeaderRow = create("Frame", {
                 Position = UDim2.fromOffset(0, 0),
-                Size = UDim2.new(1, 0, 0, 22),
-                BackgroundTransparency = 1,
-                FontFace = Theme.FontBold,
-                Text = "Select a skin",
-                TextColor3 = Color3.fromRGB(255, 255, 255),
-                TextSize = 16,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                ZIndex = 6,
-                Parent = InspBody,
-            })
-
-            local InspMetaRow = create("Frame", {
-                Position = UDim2.fromOffset(0, 24),
-                Size = UDim2.new(1, 0, 0, 20),
+                Size = UDim2.new(1, 0, 0, 24),
                 BackgroundTransparency = 1,
                 ZIndex = 6,
                 Parent = InspBody,
-            })
-            create("UIListLayout", {
-                FillDirection = Enum.FillDirection.Horizontal,
-                HorizontalAlignment = Enum.HorizontalAlignment.Center,
-                VerticalAlignment = Enum.VerticalAlignment.Center,
-                Padding = UDim.new(0, 6),
-                Parent = InspMetaRow,
             })
 
             local InspRarityPill = create("Frame", {
-                Size = UDim2.fromOffset(0, 18),
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, 0, 0.5, 0),
+                Size = UDim2.fromOffset(0, 20),
                 AutomaticSize = Enum.AutomaticSize.X,
                 BackgroundColor3 = Theme.Accent,
                 BackgroundTransparency = 0.84,
                 Visible = false,
                 ZIndex = 6,
-                Parent = InspMetaRow,
+                Parent = HeaderRow,
             })
             addCorner(InspRarityPill, 99)
             local inspRarityStroke = addStroke(InspRarityPill, Theme.AccentBright, 0.48, 1)
-            addPadding(InspRarityPill, 0, 8, 0, 8)
+            addPadding(InspRarityPill, 0, 9, 0, 9)
             local inspRarityLbl = create("TextLabel", {
-                Size = UDim2.fromOffset(0, 18),
+                Size = UDim2.fromOffset(0, 20),
                 AutomaticSize = Enum.AutomaticSize.X,
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontSemiBold,
@@ -5692,17 +5861,38 @@ function GlassUI:CreateWindow(options)
                 Parent = InspRarityPill,
             })
 
-            -- Action Buttons Row: [ Equip / Unequip ] [ ★ ] [ ↺ ] [ 🎲 ]
+            local InspNameLbl = create("TextLabel", {
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 0, 0.5, 0),
+                Size = UDim2.new(1, -86, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontBold,
+                Text = "Select a skin",
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                TextSize = 16,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                ZIndex = 6,
+                Parent = HeaderRow,
+            })
+
+            local function syncNameWidth()
+                local pad = InspRarityPill.Visible and (math.ceil(InspRarityPill.AbsoluteSize.X) + 10) or 0
+                InspNameLbl.Size = UDim2.new(1, -pad, 1, 0)
+            end
+            connect(InspRarityPill:GetPropertyChangedSignal("AbsoluteSize"), syncNameWidth)
+
+            -- Row 2: Actions ([ Equip / Unequip ] [ ★ ] [ ↺ ] [ 🎲 ])
             local ActionRow = create("Frame", {
-                Position = UDim2.fromOffset(0, 52),
-                Size = UDim2.new(1, 0, 0, 32),
+                Position = UDim2.fromOffset(0, 32),
+                Size = UDim2.new(1, 0, 0, 31),
                 BackgroundTransparency = 1,
                 ZIndex = 6,
                 Parent = InspBody,
             })
 
             local EquipBtn = create("TextButton", {
-                Size = UDim2.new(1, -99, 1, 0),
+                Size = UDim2.new(1, -104, 1, 0),
                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BackgroundTransparency = 0.04,
                 AutoButtonColor = false,
@@ -5731,7 +5921,7 @@ function GlassUI:CreateWindow(options)
                 local b = create("TextButton", {
                     AnchorPoint = Vector2.new(1, 0),
                     Position = UDim2.new(1, -offsetFromRight, 0, 0),
-                    Size = UDim2.fromOffset(30, 32),
+                    Size = UDim2.fromOffset(31, 31),
                     BackgroundColor3 = Theme.SurfaceBg,
                     BackgroundTransparency = 0.91,
                     AutoButtonColor = false,
@@ -5753,77 +5943,79 @@ function GlassUI:CreateWindow(options)
             local FavBtn, FavIco, setFavColor
             local ResetSkinBtn, RandomSkinBtn
 
-            -- Bottom Loadout Summary + Auto-Equip Footer
-            local LoadoutFooter = create("Frame", {
-                AnchorPoint = Vector2.new(0, 1),
-                Position = UDim2.new(0, 0, 1, 0),
-                Size = UDim2.new(1, 0, 0, 64),
-                BackgroundTransparency = 1,
+            -- Thin horizontal divider above loadout line
+            create("Frame", {
+                Position = UDim2.fromOffset(0, 71),
+                Size = UDim2.new(1, 0, 0, 1),
+                BackgroundColor3 = Theme.Border,
+                BackgroundTransparency = 0.89,
+                BorderSizePixel = 0,
                 ZIndex = 6,
                 Parent = InspBody,
             })
 
-            create("Frame", {
-                Size = UDim2.new(1, 0, 0, 1),
-                BackgroundColor3 = Theme.Border,
-                BackgroundTransparency = 0.88,
-                BorderSizePixel = 0,
-                ZIndex = 6,
-                Parent = LoadoutFooter,
-            })
-
-            local LoadoutSummaryLbl = create("TextLabel", {
-                Position = UDim2.fromOffset(0, 7),
-                Size = UDim2.new(1, 0, 0, 26),
-                BackgroundTransparency = 1,
-                FontFace = Theme.FontMedium,
-                RichText = true,
-                Text = "Loadout: None equipped",
-                TextColor3 = Theme.TextMuted,
-                TextSize = 11,
-                TextWrapped = true,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextYAlignment = Enum.TextYAlignment.Top,
-                ZIndex = 6,
-                Parent = LoadoutFooter,
-            })
-
-            -- Auto-Equip Toggle Row (re-applies loadout on respawn & saves in profiles)
-            local AutoEqRow = create("Frame", {
+            -- Row 3: Compact Loadout Recap ("Knife: ... · Gun: ...") + Auto-Equip toggle on ONE line
+            local LoadoutFooter = create("Frame", {
                 AnchorPoint = Vector2.new(0, 1),
                 Position = UDim2.new(0, 0, 1, 0),
                 Size = UDim2.new(1, 0, 0, 22),
                 BackgroundTransparency = 1,
                 ZIndex = 6,
+                Parent = InspBody,
+            })
+
+            local LoadoutSummaryLbl = create("TextLabel", {
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 0, 0.5, 0),
+                Size = UDim2.new(1, -108, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontMedium,
+                RichText = true,
+                Text = "Loadout: Default",
+                TextColor3 = Theme.TextMuted,
+                TextSize = 11,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 6,
+                Parent = LoadoutFooter,
+            })
+
+            local AutoEqWrap = create("Frame", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, 0, 0.5, 0),
+                Size = UDim2.fromOffset(102, 20),
+                BackgroundTransparency = 1,
+                ZIndex = 6,
                 Parent = LoadoutFooter,
             })
             create("TextLabel", {
-                Size = UDim2.new(1, -42, 1, 0),
+                Position = UDim2.fromOffset(0, 0),
+                Size = UDim2.new(1, -36, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontSemiBold,
-                Text = "Auto-Equip on respawn",
+                Text = "Auto-Equip",
                 TextColor3 = Theme.TextSecondary,
                 TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Left,
+                TextXAlignment = Enum.TextXAlignment.Right,
                 ZIndex = 6,
-                Parent = AutoEqRow,
+                Parent = AutoEqWrap,
             })
             local aeBtn = create("TextButton", {
                 AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, 0, 0.5, 0),
-                Size = UDim2.fromOffset(34, 18),
+                Size = UDim2.fromOffset(32, 17),
                 BackgroundColor3 = autoEquipEnabled and Theme.Accent or Theme.ToggleOffBg,
                 BackgroundTransparency = autoEquipEnabled and 0 or 0.30,
                 AutoButtonColor = false,
                 Text = "",
                 ZIndex = 7,
-                Parent = AutoEqRow,
+                Parent = AutoEqWrap,
             })
             addCorner(aeBtn, 99)
             local aeKnob = create("Frame", {
                 AnchorPoint = Vector2.new(0, 0.5),
-                Position = autoEquipEnabled and UDim2.new(1, -15.5, 0.5, 0) or UDim2.new(0, 2.5, 0.5, 0),
-                Size = UDim2.fromOffset(13, 13),
+                Position = autoEquipEnabled and UDim2.new(1, -14.5, 0.5, 0) or UDim2.new(0, 2.5, 0.5, 0),
+                Size = UDim2.fromOffset(12, 12),
                 BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BorderSizePixel = 0,
                 ZIndex = 8,
@@ -5835,7 +6027,7 @@ function GlassUI:CreateWindow(options)
             local function setAutoEquipVisual(st)
                 autoEquipEnabled = st == true
                 tween(aeBtn, 0.16, { BackgroundColor3 = autoEquipEnabled and Theme.Accent or Theme.ToggleOffBg, BackgroundTransparency = autoEquipEnabled and 0 or 0.30 })
-                tween(aeKnob, 0.16, { Position = autoEquipEnabled and UDim2.new(1, -15.5, 0.5, 0) or UDim2.new(0, 2.5, 0.5, 0) })
+                tween(aeKnob, 0.16, { Position = autoEquipEnabled and UDim2.new(1, -14.5, 0.5, 0) or UDim2.new(0, 2.5, 0.5, 0) })
             end
 
             connect(aeBtn.MouseButton1Click, function()
@@ -5846,6 +6038,191 @@ function GlassUI:CreateWindow(options)
                     Duration = 1.8,
                 })
             end)
+
+            --------------------------------------------------------------------
+            -- 2. FULL-WIDTH MIDDLE FILTER BAR (Categories + Count + Search + Sort | Rarities)
+            --------------------------------------------------------------------
+            local toolbarY = bannerH + 6
+            local TopBar = create("Frame", {
+                Name = "TopBar",
+                Position = UDim2.fromOffset(0, toolbarY),
+                Size = UDim2.new(1, 0, 0, 26),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = Root,
+            })
+
+            local CatHolder = create("Frame", {
+                Size = UDim2.new(0, 260, 1, 0),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = TopBar,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 5),
+                Parent = CatHolder,
+            })
+
+            local RightTools = create("Frame", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, 0, 0.5, 0),
+                Size = UDim2.new(1, -264, 1, 0),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = TopBar,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                HorizontalAlignment = Enum.HorizontalAlignment.Right,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 7),
+                Parent = RightTools,
+            })
+
+            local CountLbl = create("TextLabel", {
+                LayoutOrder = 1,
+                Size = UDim2.fromOffset(0, 20),
+                AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontMedium,
+                Text = "0 skins",
+                TextColor3 = Theme.TextMuted,
+                TextSize = 11,
+                ZIndex = 6,
+                Parent = RightTools,
+            })
+
+            local SkinSearchBox = create("Frame", {
+                LayoutOrder = 2,
+                Size = UDim2.fromOffset(196, 26),
+                BackgroundColor3 = Theme.SurfaceBg,
+                BackgroundTransparency = Theme.SurfaceTransparency,
+                ZIndex = 6,
+                Parent = RightTools,
+            })
+            addCorner(SkinSearchBox, 7)
+            local skinSearchStroke = addGlassRim(SkinSearchBox, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+
+            local sIco = createIcon("search", 12, Theme.TextMuted, SkinSearchBox, 7)
+            sIco.AnchorPoint = Vector2.new(0, 0.5)
+            sIco.Position = UDim2.new(0, 9, 0.5, 0)
+
+            local SkinSearchInput = create("TextBox", {
+                Position = UDim2.fromOffset(26, 0),
+                Size = UDim2.new(1, -30, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontRegular,
+                PlaceholderText = "Search skins...",
+                PlaceholderColor3 = Theme.TextMuted,
+                Text = "",
+                TextColor3 = Theme.TextPrimary,
+                TextSize = 11,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ClearTextOnFocus = false,
+                ZIndex = 7,
+                Parent = SkinSearchBox,
+            })
+            connect(SkinSearchInput.Focused, function() tween(skinSearchStroke, 0.14, { Color = Theme.Accent }) end)
+            connect(SkinSearchInput.FocusLost, function() tween(skinSearchStroke, 0.14, { Color = Color3.fromRGB(255, 255, 255) }) end)
+
+            local SortBtn = create("TextButton", {
+                LayoutOrder = 3,
+                Size = UDim2.fromOffset(0, 26),
+                AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundColor3 = Theme.SurfaceBg,
+                BackgroundTransparency = Theme.SurfaceTransparency,
+                AutoButtonColor = false,
+                Text = "",
+                ZIndex = 6,
+                Parent = RightTools,
+            })
+            addCorner(SortBtn, 7)
+            addGlassRim(SortBtn, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+            addPadding(SortBtn, 0, 9, 0, 9)
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 5),
+                Parent = SortBtn,
+            })
+            local sortIco = createIcon("arrow-up-down", 11, Theme.TextSecondary, SortBtn, 7)
+            sortIco.LayoutOrder = 1
+            local sortLbl = create("TextLabel", {
+                LayoutOrder = 2,
+                Size = UDim2.fromOffset(0, 18),
+                AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontSemiBold,
+                Text = "Sort",
+                TextColor3 = Theme.TextSecondary,
+                TextSize = 11,
+                ZIndex = 7,
+                Parent = SortBtn,
+            })
+
+            -- Full-width Rarity + ★ Favorites Filter Row (plenty of room for Legendary & more)
+            local rarityY = toolbarY + 31
+            local RarityScroll = create("ScrollingFrame", {
+                Name = "Rarities",
+                Position = UDim2.fromOffset(0, rarityY),
+                Size = UDim2.new(1, 0, 0, 24),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ScrollBarThickness = 0,
+                ScrollingDirection = Enum.ScrollingDirection.X,
+                AutomaticCanvasSize = Enum.AutomaticSize.X,
+                CanvasSize = UDim2.fromOffset(0, 0),
+                ZIndex = 5,
+                Parent = Root,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 6),
+                Parent = RarityScroll,
+            })
+
+            --------------------------------------------------------------------
+            -- 3. WIDE 4-COLUMN SCROLLABLE GRID (Zero dead right gap + 2 full rows visible)
+            --------------------------------------------------------------------
+            local gridY = rarityY + 28
+            local GridScroll = create("ScrollingFrame", {
+                Name = "SkinsGridScroll",
+                Position = UDim2.fromOffset(0, gridY),
+                Size = UDim2.new(1, 0, 1, -gridY),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ScrollBarThickness = 3,
+                ScrollBarImageColor3 = Theme.Accent,
+                ScrollBarImageTransparency = 0.35,
+                CanvasSize = UDim2.fromOffset(0, 0),
+                ClipsDescendants = true,
+                ZIndex = 5,
+                Parent = Root,
+            })
+            addPadding(GridScroll, 2, 8, 18, 2)
+
+            local gridPad = 8
+            local cellWScale = 1 / colsCount
+            local cellWOff = math.ceil(((colsCount - 1) * gridPad) / colsCount)
+            local cardH = colsCount >= 4 and 84 or 94
+            local GridLayout = create("UIGridLayout", {
+                CellSize = UDim2.new(cellWScale, -cellWOff, 0, cardH),
+                CellPadding = UDim2.fromOffset(gridPad, gridPad),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Parent = GridScroll,
+            })
+
+            local function syncGridCanvas()
+                GridScroll.CanvasSize = UDim2.fromOffset(0, GridLayout.AbsoluteContentSize.Y + 24)
+            end
+            connect(GridLayout:GetPropertyChangedSignal("AbsoluteContentSize"), syncGridCanvas)
 
             -- 3D Orbit & Zoom Connections
             connect(MainViewport.InputBegan, function(input)
@@ -5892,12 +6269,12 @@ function GlassUI:CreateWindow(options)
             -- Skin Changer State, Loadout Per Category, Filtering & Sorting
             --------------------------------------------------------------------
             local activeCategory = categories[1] or "All"
-            local activeFilter = "All" -- "All" | "Favorites" | <RarityName>
+            local activeFilter = "All"
             local sortModes = { "Default", "Rarity", "A–Z" }
             local sortIdx = 1
             local selectedSkin = nil
-            local equippedByCat = {} -- Category -> SkinId
-            local favMap = {}        -- SkinId -> true
+            local equippedByCat = {}
+            local favMap = {}
             local catButtons = {}
             local filterButtons = {}
             local cardEntries = {}
@@ -5928,7 +6305,7 @@ function GlassUI:CreateWindow(options)
                     if catName ~= "All" then
                         local eqId = equippedByCat[catName]
                         local sk = eqId and getSkinById(eqId) or nil
-                        local shortCat = catName:gsub("s$", "")
+                        local shortCat = singularizeCategory(catName)
                         if sk then
                             table.insert(parts, string.format('<font color="#94A3B8">%s:</font> <font color="#F1F5F9">%s</font>', shortCat, tostring(sk.Name)))
                         else
@@ -5978,7 +6355,7 @@ function GlassUI:CreateWindow(options)
                 mdl.Parent = MainWorld
 
                 local fovRad = math.rad(MainCam.FieldOfView)
-                baseCamDist = (radius / math.sin(fovRad * 0.5)) * (skin.Zoom or 0.96)
+                baseCamDist = (radius / math.sin(fovRad * 0.5)) * ((skin.Zoom or 0.94) * 0.88)
                 targetZoom = 1
                 zoomFactor = 1.06
 
@@ -5994,6 +6371,7 @@ function GlassUI:CreateWindow(options)
                 else
                     InspRarityPill.Visible = false
                 end
+                task.defer(syncNameWidth)
 
                 for _, entry in ipairs(cardEntries) do
                     local isSel = (entry.Skin == skin)
@@ -6072,7 +6450,6 @@ function GlassUI:CreateWindow(options)
                 end
             end
 
-            -- Auto-reapply equipped loadout on respawn when Auto-Equip is ON
             if LocalPlayer then
                 connect(LocalPlayer.CharacterAdded, function()
                     if autoEquipEnabled and not Window.Destroyed then
@@ -6085,7 +6462,6 @@ function GlassUI:CreateWindow(options)
                 end)
             end
 
-            -- Wire Inspector Action Buttons: Equip/Unequip, ★ Favorite, ↺ Reset, 🎲 Random
             connect(EquipBtn.MouseButton1Click, function()
                 if not selectedSkin then return end
                 local cat = tostring(selectedSkin.Category or "Default")
@@ -6103,7 +6479,7 @@ function GlassUI:CreateWindow(options)
                 end
             end)
 
-            FavBtn, FavIco, setFavColor = makeActionIconBtn(66, "star", function()
+            FavBtn, FavIco, setFavColor = makeActionIconBtn(68, "star", function()
                 if selectedSkin then
                     toggleFavorite(selectedSkin)
                     local isF = favMap[selectedSkin.Id or selectedSkin.Name] == true
@@ -6111,7 +6487,7 @@ function GlassUI:CreateWindow(options)
                 end
             end)
 
-            ResetSkinBtn = makeActionIconBtn(33, "rotate-ccw", function(ic)
+            ResetSkinBtn = makeActionIconBtn(34, "rotate-ccw", function(ic)
                 ic.Rotation = 0
                 tween(ic, 0.30, { Rotation = -360 }, Enum.EasingStyle.Quint)
                 local cat = selectedSkin and tostring(selectedSkin.Category or "Default") or activeCategory
@@ -6119,7 +6495,7 @@ function GlassUI:CreateWindow(options)
                 equippedByCat[cat] = nil
                 refreshInspectorButtons()
                 safeCallback(scOpts.OnReset, cat, prevId and getSkinById(prevId) or nil)
-                Window:Notify({ Text = "Reset " .. tostring(cat) .. " to default skin", Type = "info", Duration = 2 })
+                Window:Notify({ Text = "Reset " .. singularizeCategory(cat) .. " to default skin", Type = "info", Duration = 2 })
             end)
 
             RandomSkinBtn = makeActionIconBtn(0, "dices", function(ic)
@@ -6165,10 +6541,9 @@ function GlassUI:CreateWindow(options)
                     addCorner(card, 10)
                     local cStroke = addStroke(card, Color3.fromRGB(255, 255, 255), 0.82, 1)
 
-                    -- Subtle radial rarity tint behind thumbnail
                     create("ImageLabel", {
                         AnchorPoint = Vector2.new(0.5, 0.5),
-                        Position = UDim2.fromScale(0.5, 0.46),
+                        Position = UDim2.fromScale(0.5, 0.45),
                         Size = UDim2.fromScale(1.15, 1.15),
                         BackgroundTransparency = 1,
                         Image = ASSETS.RadialGlow,
@@ -6178,7 +6553,6 @@ function GlassUI:CreateWindow(options)
                         Parent = card,
                     })
 
-                    -- Thin luminous rarity line at bottom of card
                     local rLine = create("Frame", {
                         AnchorPoint = Vector2.new(0.5, 1),
                         Position = UDim2.new(0.5, 0, 1, 0),
@@ -6199,7 +6573,6 @@ function GlassUI:CreateWindow(options)
                         Parent = rLine,
                     })
 
-                    -- Top-left rarity dot
                     local rDot = create("Frame", {
                         Position = UDim2.fromOffset(7, 7),
                         Size = UDim2.fromOffset(5, 5),
@@ -6210,33 +6583,31 @@ function GlassUI:CreateWindow(options)
                     })
                     addCorner(rDot, 99)
 
-                    -- Top-left Equipped check badge (when active)
                     local eqBadge = create("Frame", {
                         Position = UDim2.fromOffset(6, 5),
-                        Size = UDim2.fromOffset(16, 16),
+                        Size = UDim2.fromOffset(15, 15),
                         BackgroundColor3 = Theme.Success,
-                        BackgroundTransparency = 0.15,
+                        BackgroundTransparency = 0.14,
                         Visible = isSkinEquipped(skin),
                         ZIndex = 8,
                         Parent = card,
                     })
                     addCorner(eqBadge, 99)
-                    local eqCheck = createIcon("check", 10, Color3.fromRGB(255, 255, 255), eqBadge, 9)
+                    local eqCheck = createIcon("check", 9, Color3.fromRGB(255, 255, 255), eqBadge, 9)
                     eqCheck.AnchorPoint = Vector2.new(0.5, 0.5)
                     eqCheck.Position = UDim2.fromScale(0.5, 0.5)
 
-                    -- Top-right hover ★ Favorite button
                     local starBtn = create("TextButton", {
                         AnchorPoint = Vector2.new(1, 0),
                         Position = UDim2.new(1, -4, 0, 4),
-                        Size = UDim2.fromOffset(20, 20),
+                        Size = UDim2.fromOffset(19, 19),
                         BackgroundTransparency = 1,
                         Text = "",
                         Visible = (favMap[sid] == true),
                         ZIndex = 8,
                         Parent = card,
                     })
-                    local starIco = createIcon("star", 12, favMap[sid] and Color3.fromRGB(251, 191, 36) or Theme.TextMuted, starBtn, 9)
+                    local starIco = createIcon("star", 11, favMap[sid] and Color3.fromRGB(251, 191, 36) or Theme.TextMuted, starBtn, 9)
                     starIco.AnchorPoint = Vector2.new(0.5, 0.5)
                     starIco.Position = UDim2.fromScale(0.5, 0.5)
 
@@ -6244,12 +6615,11 @@ function GlassUI:CreateWindow(options)
                         toggleFavorite(skin)
                     end)
 
-                    -- Tighter, closer-zoomed 3D ViewportFrame thumbnail (or 2D image)
                     if skin.Thumbnail or skin.Image then
                         create("ImageLabel", {
                             AnchorPoint = Vector2.new(0.5, 0),
-                            Position = UDim2.new(0.5, 0, 0, 6),
-                            Size = UDim2.new(1, -14, 1, -28),
+                            Position = UDim2.new(0.5, 0, 0, 5),
+                            Size = UDim2.new(1, -14, 1, -26),
                             BackgroundTransparency = 1,
                             Image = resolveIconAsset(skin.Thumbnail or skin.Image),
                             ScaleType = Enum.ScaleType.Fit,
@@ -6259,7 +6629,7 @@ function GlassUI:CreateWindow(options)
                     else
                         local vp = create("ViewportFrame", {
                             Position = UDim2.fromOffset(4, 2),
-                            Size = UDim2.new(1, -8, 1, -24),
+                            Size = UDim2.new(1, -8, 1, -22),
                             BackgroundTransparency = 1,
                             Ambient = Color3.fromRGB(165, 182, 210),
                             LightColor = Color3.fromRGB(255, 255, 255),
@@ -6273,8 +6643,7 @@ function GlassUI:CreateWindow(options)
 
                         local mdl, rad = buildCentered3DModel(skin)
                         mdl.Parent = wm
-                        -- Tighter zoom (0.82x) eliminates wasted empty margins around weapons
-                        local d = (rad / math.sin(math.rad(17))) * (skin.ThumbZoom or ((skin.Zoom or 1) * 0.84))
+                        local d = (rad / math.sin(math.rad(17))) * (skin.ThumbZoom or ((skin.Zoom or 1) * 0.80))
                         local cf = CFrame.fromEulerAnglesYXZ(math.rad(-10), math.rad(28), 0) * CFrame.new(0, 0, d)
                         cam.CFrame = CFrame.lookAt(cf.Position, Vector3.zero)
                     end
@@ -6282,7 +6651,7 @@ function GlassUI:CreateWindow(options)
                     local nameLbl = create("TextLabel", {
                         AnchorPoint = Vector2.new(0.5, 1),
                         Position = UDim2.new(0.5, 0, 1, -5),
-                        Size = UDim2.new(1, -10, 0, 16),
+                        Size = UDim2.new(1, -10, 0, 15),
                         BackgroundTransparency = 1,
                         FontFace = Theme.FontSemiBold,
                         Text = tostring(skin.Name or sid),
@@ -6361,7 +6730,7 @@ function GlassUI:CreateWindow(options)
                 })
                 addCorner(btn, 7)
                 local st = addStroke(btn, Theme.AccentBright, 1, 1)
-                addPadding(btn, 0, 10, 0, 10)
+                addPadding(btn, 0, 11, 0, 11)
                 local lbl = create("TextLabel", {
                     Size = UDim2.fromOffset(0, 26),
                     AutomaticSize = Enum.AutomaticSize.X,
@@ -6382,7 +6751,7 @@ function GlassUI:CreateWindow(options)
             end
             refreshCatVisuals()
 
-            -- Build Filter Pills: All | ★ Favorites | Rarities...
+            -- Build Filter Pills: All | ★ Favorites | Full Rarities Row
             local filterDefs = {
                 { Name = "All", Label = "All", Color = nil, Icon = nil },
                 { Name = "Favorites", Label = "Favorites", Color = Color3.fromRGB(251, 191, 36), Icon = "star" },
@@ -6417,7 +6786,7 @@ function GlassUI:CreateWindow(options)
                 })
                 addCorner(btn, 6)
                 local st = addStroke(btn, Theme.Border, 0.84, 1)
-                addPadding(btn, 0, 8, 0, 8)
+                addPadding(btn, 0, 9, 0, 9)
                 create("UIListLayout", {
                     FillDirection = Enum.FillDirection.Horizontal,
                     VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -6468,7 +6837,7 @@ function GlassUI:CreateWindow(options)
                 applyFiltersAndSort()
             end)
 
-            -- Public Handle API + Per-Game Profile Serialization (Equipped Loadout + Favorites + Auto-Equip)
+            -- Public Handle API + Per-Game Profile Serialization
             function SkinHandle:Select(idOrName, silent)
                 for _, sk in ipairs(skinsData) do
                     if sk.Id == idOrName or sk.Name == idOrName then
