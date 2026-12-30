@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "4.0.0",
+    Version = "4.1.0",
     Windows = {},
 }
 
@@ -2501,10 +2501,34 @@ function GlassUI:CreateWindow(options)
             ZIndex = 4,
             Parent = PagesContainer,
         })
-        addPadding(scroll, 4, 20, 8, 20)
+        addPadding(scroll, 4, 20, 10, 20)
+
+        create("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 12),
+            Parent = scroll,
+        })
+
+        -- Full-width container (for 3D Skin Changer & full-width showcase widgets)
+        local fullStack = create("Frame", {
+            Name = "FullWidthStack",
+            LayoutOrder = 1,
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
+            Visible = false,
+            ZIndex = 4,
+            Parent = scroll,
+        })
+        create("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 12),
+            Parent = fullStack,
+        })
 
         local cols = create("Frame", {
             Name = "Columns",
+            LayoutOrder = 2,
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
@@ -2543,14 +2567,17 @@ function GlassUI:CreateWindow(options)
         })
 
         local function syncCanvas()
-            local h = math.max(leftCol.AbsoluteSize.Y, rightCol.AbsoluteSize.Y)
-            scroll.CanvasSize = UDim2.fromOffset(0, h + 16)
+            local colH = math.max(leftCol.AbsoluteSize.Y, rightCol.AbsoluteSize.Y)
+            local fullH = fullStack.Visible and fullStack.AbsoluteSize.Y or 0
+            local gap = (colH > 0 and fullH > 0) and 12 or 0
+            scroll.CanvasSize = UDim2.fromOffset(0, fullH + gap + colH + 18)
         end
 
+        connect(fullStack:GetPropertyChangedSignal("AbsoluteSize"), syncCanvas)
         connect(leftCol:GetPropertyChangedSignal("AbsoluteSize"), syncCanvas)
         connect(rightCol:GetPropertyChangedSignal("AbsoluteSize"), syncCanvas)
 
-        return scroll, leftCol, rightCol, syncCanvas
+        return scroll, leftCol, rightCol, syncCanvas, fullStack
     end
 
     local SearchPage, SearchLeft, SearchRight, SyncSearchCanvas = createBentoPage("SearchResults")
@@ -3367,7 +3394,7 @@ function GlassUI:CreateWindow(options)
         create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = actCore })
         addCorner(actCore, 99)
 
-        local page, leftCol, rightCol, syncCanvas = createBentoPage("Page_" .. tabName)
+        local page, leftCol, rightCol, syncCanvas, fullStack = createBentoPage("Page_" .. tabName)
 
         local Tab = {
             Name = tabName,
@@ -3379,6 +3406,7 @@ function GlassUI:CreateWindow(options)
             Label = tabLabel,
             SetIconColor = setIconColor,
             Page = page,
+            FullStack = fullStack,
             LeftColumn = leftCol,
             RightColumn = rightCol,
             LeftCount = 0,
@@ -5116,6 +5144,916 @@ function GlassUI:CreateWindow(options)
             end
 
             return Section
+        end
+
+        ------------------------------------------------------------------------
+        -- 3D Skin Changer Showcase (Tab:AddSkinChanger) — Liquid Glass ViewportFrame
+        ------------------------------------------------------------------------
+        function Tab:AddSkinChanger(scOpts)
+            scOpts = scOpts or {}
+            fullStack.Visible = true
+
+            local flag = scOpts.Flag or ("SkinChanger_" .. tabName)
+            local categories = scOpts.Categories or { "All" }
+            local rarities = scOpts.Rarities or {
+                { Name = "Godly",   Color = Color3.fromRGB(236, 72, 153) },
+                { Name = "Ancient", Color = Color3.fromRGB(139, 92, 246) },
+                { Name = "Unique",  Color = Color3.fromRGB(249, 115, 22) },
+                { Name = "Vintage", Color = Color3.fromRGB(234, 179, 8) },
+                { Name = "Custom",  Color = Color3.fromRGB(56, 189, 248) },
+            }
+            local skinsData = scOpts.Skins or {}
+            local colsCount = math.clamp(scOpts.Columns or 3, 2, 5)
+            local previewH = scOpts.PreviewHeight or 195
+            local autoRotate = scOpts.AutoRotate ~= false
+            local autoEquip = scOpts.AutoEquip == true
+            local showEquipBtn = scOpts.ShowEquipButton ~= false
+
+            local rarityColorMap = {}
+            for _, r in ipairs(rarities) do
+                rarityColorMap[r.Name:lower()] = r.Color or Theme.AccentBright
+            end
+
+            local function getRarityColor(rarityName)
+                if not rarityName then return Theme.AccentBright end
+                return rarityColorMap[tostring(rarityName):lower()] or Theme.AccentBright
+            end
+
+            -- Helper: safely builds & centers any 3D Roblox model inside a Model wrapper
+            local function buildCentered3DModel(skin)
+                local container = Instance.new("Model")
+                container.Name = tostring(skin.Name or "SkinModel")
+
+                local built = nil
+                if type(skin.BuildModel) == "function" then
+                    local ok, res = pcall(skin.BuildModel, skin)
+                    if ok and typeof(res) == "Instance" then built = res end
+                elseif typeof(skin.Model) == "Instance" then
+                    local ok, cloned = pcall(function() return skin.Model:Clone() end)
+                    if ok and cloned then built = cloned end
+                elseif skin.MeshId then
+                    local p = Instance.new("Part")
+                    p.Size = Vector3.new(1, 1, 1)
+                    p.Anchored = true
+                    p.CanCollide = false
+                    p.Color = skin.Color or Color3.fromRGB(240, 245, 255)
+                    p.Material = skin.Material or Enum.Material.SmoothPlastic
+                    local sm = Instance.new("SpecialMesh")
+                    sm.MeshType = Enum.MeshType.FileMesh
+                    sm.MeshId = resolveIconAsset(skin.MeshId)
+                    if skin.TextureId then sm.TextureId = resolveIconAsset(skin.TextureId) end
+                    sm.Scale = skin.Scale or Vector3.new(1, 1, 1)
+                    sm.Parent = p
+                    built = p
+                end
+
+                if not built then
+                    local fallbackPart = Instance.new("Part")
+                    fallbackPart.Size = Vector3.new(0.4, 3.2, 0.8)
+                    fallbackPart.Anchored = true
+                    fallbackPart.CanCollide = false
+                    fallbackPart.Material = Enum.Material.Neon
+                    fallbackPart.Color = getRarityColor(skin.Rarity)
+                    built = fallbackPart
+                end
+
+                -- Strip scripts / sounds / forces and anchor all parts
+                for _, desc in ipairs(built:GetDescendants()) do
+                    if desc:IsA("LuaSourceContainer") or desc:IsA("Sound") or desc:IsA("BodyMover") or desc:IsA("Constraint") then
+                        pcall(function() desc:Destroy() end)
+                    elseif desc:IsA("BasePart") then
+                        desc.Anchored = true
+                        desc.CanCollide = false
+                    end
+                end
+                if built:IsA("BasePart") then
+                    built.Anchored = true
+                    built.CanCollide = false
+                end
+                built.Parent = container
+
+                -- Compute exact bounding box and center cleanly around (0, 0, 0)
+                local parts = {}
+                for _, desc in ipairs(container:GetDescendants()) do
+                    if desc:IsA("BasePart") then table.insert(parts, desc) end
+                end
+
+                local bboxCF, bboxSize
+                local okBox = pcall(function()
+                    bboxCF, bboxSize = container:GetBoundingBox()
+                end)
+                if not okBox or not bboxSize or bboxSize.Magnitude < 0.01 then
+                    bboxCF = CFrame.new()
+                    bboxSize = Vector3.new(2, 2, 2)
+                end
+
+                local centerOffset = bboxCF.Position
+                local rotOffset = skin.RotationOffset or CFrame.new()
+                for _, p in ipairs(parts) do
+                    local rel = CFrame.new(-centerOffset) * p.CFrame
+                    p.CFrame = rotOffset * rel
+                end
+
+                local radius = math.max(bboxSize.Magnitude * 0.5, 0.45)
+                return container, radius
+            end
+
+            -- Root Full-Width Showcase Wrapper
+            local Root = create("Frame", {
+                Name = "SkinChanger",
+                LayoutOrder = #fullStack:GetChildren() + 1,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+                ZIndex = 4,
+                Parent = fullStack,
+            })
+            create("UIListLayout", {
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 10),
+                Parent = Root,
+            })
+
+            --------------------------------------------------------------------
+            -- 1. Large Interactive 3D Preview Stage
+            --------------------------------------------------------------------
+            local StageCard = create("Frame", {
+                Name = "PreviewStage",
+                LayoutOrder = 1,
+                Size = UDim2.new(1, 0, 0, previewH),
+                BackgroundColor3 = Color3.fromRGB(11, 17, 30),
+                BackgroundTransparency = 0.30,
+                ClipsDescendants = true,
+                ZIndex = 4,
+                Parent = Root,
+            })
+            addCorner(StageCard, 13)
+            addGlassRim(StageCard, 0.66, 0.85, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+
+            -- Subtle radial studio glow behind 3D model
+            local StageGlow = create("ImageLabel", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.48),
+                Size = UDim2.fromOffset(300, 220),
+                BackgroundTransparency = 1,
+                Image = ASSETS.RadialGlow,
+                ImageColor3 = Theme.Accent,
+                ImageTransparency = 0.84,
+                ZIndex = 4,
+                Parent = StageCard,
+            })
+
+            -- Subtle top specular hairline on stage
+            local StageSpec = create("Frame", {
+                Size = UDim2.new(1, -24, 0, 1),
+                Position = UDim2.fromOffset(12, 0),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                BackgroundTransparency = 0.78,
+                BorderSizePixel = 0,
+                ZIndex = 6,
+                Parent = StageCard,
+            })
+            create("UIGradient", {
+                Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 1),
+                    NumberSequenceKeypoint.new(0.2, 0),
+                    NumberSequenceKeypoint.new(0.8, 0),
+                    NumberSequenceKeypoint.new(1, 1),
+                }),
+                Parent = StageSpec,
+            })
+
+            local MainViewport = create("ViewportFrame", {
+                Name = "MainViewport3D",
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                Ambient = Color3.fromRGB(190, 205, 228),
+                LightColor = Color3.fromRGB(255, 255, 255),
+                LightDirection = Vector3.new(-1, -1.4, -1),
+                ZIndex = 5,
+                Parent = StageCard,
+            })
+
+            local MainWorld = create("WorldModel", { Name = "World", Parent = MainViewport })
+            local MainCam = create("Camera", { FieldOfView = 36, Parent = MainViewport })
+            MainViewport.CurrentCamera = MainCam
+
+            -- Subtle top-left orbit hint
+            local OrbitHint = create("TextLabel", {
+                Position = UDim2.fromOffset(13, 10),
+                Size = UDim2.fromOffset(180, 16),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontMedium,
+                Text = "Drag to rotate  ·  Scroll to zoom",
+                TextColor3 = Color3.fromRGB(100, 116, 139),
+                TextSize = 10,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ZIndex = 7,
+                Parent = StageCard,
+            })
+
+            -- Top-Right Pin / Favorite Button
+            local PinBtn = create("TextButton", {
+                Name = "PinSkinBtn",
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -12, 0, 10),
+                Size = UDim2.fromOffset(28, 28),
+                BackgroundColor3 = Theme.SurfaceBg,
+                BackgroundTransparency = 0.92,
+                AutoButtonColor = false,
+                Text = "",
+                ZIndex = 8,
+                Parent = StageCard,
+            })
+            addCorner(PinBtn, 8)
+            local pinStroke = addStroke(PinBtn, Theme.Border, 0.80, 1)
+            local pinIco, setPinIcoColor = createIcon("pin", 14, Theme.KeycapText, PinBtn, 8, 45)
+            pinIco.AnchorPoint = Vector2.new(0.5, 0.5)
+            pinIco.Position = UDim2.fromScale(0.5, 0.5)
+
+            -- Bottom-Center Selected Skin Name + Rarity Tag
+            local StageFooter = create("Frame", {
+                AnchorPoint = Vector2.new(0.5, 1),
+                Position = UDim2.new(0.5, 0, 1, -10),
+                Size = UDim2.fromOffset(0, 22),
+                AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundTransparency = 1,
+                ZIndex = 7,
+                Parent = StageCard,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 8),
+                Parent = StageFooter,
+            })
+
+            local StageNameLbl = create("TextLabel", {
+                LayoutOrder = 1,
+                Size = UDim2.fromOffset(0, 20),
+                AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontSemiBold,
+                Text = "Select a skin",
+                TextColor3 = Theme.TextPrimary,
+                TextSize = 14,
+                ZIndex = 7,
+                Parent = StageFooter,
+            })
+
+            local StageRarityPill = create("Frame", {
+                LayoutOrder = 2,
+                Size = UDim2.fromOffset(0, 18),
+                AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundColor3 = Theme.Accent,
+                BackgroundTransparency = 0.84,
+                Visible = false,
+                ZIndex = 7,
+                Parent = StageFooter,
+            })
+            addCorner(StageRarityPill, 99)
+            local stageRarityStroke = addStroke(StageRarityPill, Theme.AccentBright, 0.50, 1)
+            addPadding(StageRarityPill, 0, 8, 0, 8)
+            local stageRarityLbl = create("TextLabel", {
+                Size = UDim2.fromOffset(0, 18),
+                AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontSemiBold,
+                Text = "",
+                TextColor3 = Theme.AccentBright,
+                TextSize = 10,
+                ZIndex = 7,
+                Parent = StageRarityPill,
+            })
+
+            -- Bottom-Right Equip Button
+            local EquipBtn, EquipLbl, EquipGrad, EquipStroke
+            if showEquipBtn then
+                EquipBtn = create("TextButton", {
+                    Name = "EquipBtn",
+                    AnchorPoint = Vector2.new(1, 1),
+                    Position = UDim2.new(1, -12, 1, -10),
+                    Size = UDim2.fromOffset(82, 26),
+                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    BackgroundTransparency = 0.08,
+                    AutoButtonColor = false,
+                    Text = "",
+                    ZIndex = 8,
+                    Parent = StageCard,
+                })
+                addCorner(EquipBtn, 7)
+                EquipGrad = create("UIGradient", {
+                    Color = ColorSequence.new(Theme.AccentDeep, Theme.Accent),
+                    Parent = EquipBtn,
+                })
+                EquipStroke = addStroke(EquipBtn, Theme.AccentBright, 0.40, 1)
+                EquipLbl = create("TextLabel", {
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = "Equip",
+                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    TextSize = 12,
+                    ZIndex = 9,
+                    Parent = EquipBtn,
+                })
+            end
+
+            -- 3D Camera Orbit, Auto-Spin & Zoom Logic
+            local orbitYaw = math.rad(25)
+            local orbitPitch = math.rad(10)
+            local targetYaw = orbitYaw
+            local targetPitch = orbitPitch
+            local baseCamDist = 5
+            local zoomFactor = 1
+            local targetZoom = 1
+            local orbiting = false
+            local lastOrbitPos = nil
+
+            connect(MainViewport.InputBegan, function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    orbiting = true
+                    lastOrbitPos = input.Position
+                    tween(OrbitHint, 0.25, { TextTransparency = 1 })
+                    input.Changed:Connect(function()
+                        if input.UserInputState == Enum.UserInputState.End then
+                            orbiting = false
+                        end
+                    end)
+                end
+            end)
+
+            connect(UserInputService.InputChanged, function(input)
+                if orbiting and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                    if lastOrbitPos then
+                        local delta = input.Position - lastOrbitPos
+                        targetYaw = targetYaw - delta.X * 0.012
+                        targetPitch = math.clamp(targetPitch + delta.Y * 0.010, math.rad(-65), math.rad(65))
+                    end
+                    lastOrbitPos = input.Position
+                end
+            end)
+
+            connect(MainViewport.InputChanged, function(input)
+                if input.UserInputType == Enum.UserInputType.MouseWheel then
+                    targetZoom = math.clamp(targetZoom - input.Position.Z * 0.12, 0.55, 1.85)
+                end
+            end)
+
+            connect(RunService.RenderStepped, function(dt)
+                if Window.Destroyed or not Window.Visible or not page.Visible then return end
+                if autoRotate and not orbiting then
+                    targetYaw = targetYaw + dt * 0.48
+                end
+                local a = 1 - math.exp(-dt * 12)
+                orbitYaw = orbitYaw + (targetYaw - orbitYaw) * a
+                orbitPitch = orbitPitch + (targetPitch - orbitPitch) * a
+                zoomFactor = zoomFactor + (targetZoom - zoomFactor) * a
+
+                local dist = baseCamDist * zoomFactor
+                local cf = CFrame.fromEulerAnglesYXZ(-orbitPitch, orbitYaw, 0) * CFrame.new(0, 0, dist)
+                MainCam.CFrame = CFrame.lookAt(cf.Position, Vector3.zero)
+            end)
+
+            --------------------------------------------------------------------
+            -- 2. Categories Bar + Search Input Row
+            --------------------------------------------------------------------
+            local ToolbarRow = create("Frame", {
+                Name = "Toolbar",
+                LayoutOrder = 2,
+                Size = UDim2.new(1, 0, 0, 30),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = Root,
+            })
+
+            local CatHolder = create("Frame", {
+                Size = UDim2.new(1, -196, 1, 0),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = ToolbarRow,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 6),
+                Parent = CatHolder,
+            })
+
+            local SkinSearchBox = create("Frame", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, 0, 0.5, 0),
+                Size = UDim2.fromOffset(186, 28),
+                BackgroundColor3 = Theme.SurfaceBg,
+                BackgroundTransparency = Theme.SurfaceTransparency,
+                ZIndex = 6,
+                Parent = ToolbarRow,
+            })
+            addCorner(SkinSearchBox, 8)
+            local skinSearchStroke = addGlassRim(SkinSearchBox, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+
+            local sIco = createIcon("search", 13, Theme.TextMuted, SkinSearchBox, 7)
+            sIco.AnchorPoint = Vector2.new(0, 0.5)
+            sIco.Position = UDim2.new(0, 9, 0.5, 0)
+
+            local SkinSearchInput = create("TextBox", {
+                Position = UDim2.fromOffset(27, 0),
+                Size = UDim2.new(1, -34, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = Theme.FontRegular,
+                PlaceholderText = "Search skins...",
+                PlaceholderColor3 = Theme.TextMuted,
+                Text = "",
+                TextColor3 = Theme.TextPrimary,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                ClearTextOnFocus = false,
+                ZIndex = 7,
+                Parent = SkinSearchBox,
+            })
+            connect(SkinSearchInput.Focused, function() tween(skinSearchStroke, 0.14, { Color = Theme.Accent }) end)
+            connect(SkinSearchInput.FocusLost, function() tween(skinSearchStroke, 0.14, { Color = Color3.fromRGB(255, 255, 255) }) end)
+
+            --------------------------------------------------------------------
+            -- 3. Rarity Filter Pills Row
+            --------------------------------------------------------------------
+            local RarityRow = create("Frame", {
+                Name = "Rarities",
+                LayoutOrder = 3,
+                Size = UDim2.new(1, 0, 0, 26),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = Root,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 6),
+                Parent = RarityRow,
+            })
+
+            --------------------------------------------------------------------
+            -- 4. 3D Thumbnail Grid
+            --------------------------------------------------------------------
+            local GridFrame = create("Frame", {
+                Name = "SkinsGrid",
+                LayoutOrder = 4,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = Root,
+            })
+
+            local gridPad = 10
+            local cellWScale = 1 / colsCount
+            local cellWOff = math.floor((colsCount - 1) * gridPad / colsCount)
+            create("UIGridLayout", {
+                CellSize = UDim2.new(cellWScale, -cellWOff, 0, 114),
+                CellPadding = UDim2.fromOffset(gridPad, gridPad),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Parent = GridFrame,
+            })
+
+            -- State management
+            local activeCategory = categories[1] or "All"
+            local activeRarity = "All"
+            local selectedSkin = nil
+            local equippedId = nil
+            local pinnedMap = {}
+            local catButtons = {}
+            local rarityButtons = {}
+            local cardEntries = {}
+
+            local SkinHandle = {
+                Value = nil,
+                Equipped = nil,
+                Pinned = pinnedMap,
+            }
+
+            local function refreshPinVisual()
+                local isPin = selectedSkin and (pinnedMap[selectedSkin.Id or selectedSkin.Name] == true)
+                setPinIcoColor(isPin and Theme.AccentBright or Theme.KeycapText, true)
+                tween(PinBtn, 0.14, { BackgroundColor3 = isPin and Theme.Accent or Theme.SurfaceBg, BackgroundTransparency = isPin and 0.80 or 0.92 })
+                tween(pinStroke, 0.14, { Color = isPin and Theme.AccentBright or Theme.Border, Transparency = isPin and 0.42 or 0.80 })
+            end
+
+            local function refreshEquipVisual()
+                if not EquipBtn then return end
+                local sid = selectedSkin and (selectedSkin.Id or selectedSkin.Name) or nil
+                local isEq = sid ~= nil and (equippedId == sid)
+                EquipLbl.Text = isEq and "Equipped ✓" or "Equip"
+                EquipGrad.Color = isEq
+                    and ColorSequence.new(Color3.fromRGB(16, 185, 129), Color3.fromRGB(52, 211, 153))
+                    or ColorSequence.new(Theme.AccentDeep, Theme.Accent)
+                EquipStroke.Color = isEq and Theme.Success or Theme.AccentBright
+            end
+
+            local function loadIntoMainStage(skin)
+                selectedSkin = skin
+                local sid = skin.Id or skin.Name
+                SkinHandle.Value = sid
+
+                for _, ch in ipairs(MainWorld:GetChildren()) do ch:Destroy() end
+                local mdl, radius = buildCentered3DModel(skin)
+                mdl.Parent = MainWorld
+
+                local fovRad = math.rad(MainCam.FieldOfView)
+                baseCamDist = (radius / math.sin(fovRad * 0.5)) * (skin.Zoom or 1.08)
+                targetZoom = 1
+                zoomFactor = 1.08
+
+                StageNameLbl.Text = tostring(skin.Name or "Skin")
+                local rCol = getRarityColor(skin.Rarity)
+                tween(StageGlow, 0.25, { ImageColor3 = rCol })
+                if skin.Rarity then
+                    StageRarityPill.Visible = true
+                    StageRarityPill.BackgroundColor3 = rCol
+                    stageRarityStroke.Color = rCol
+                    stageRarityLbl.Text = tostring(skin.Rarity)
+                    stageRarityLbl.TextColor3 = rCol
+                else
+                    StageRarityPill.Visible = false
+                end
+
+                for _, entry in ipairs(cardEntries) do
+                    local isSel = (entry.Skin == skin)
+                    tween(entry.Stroke, 0.16, {
+                        Color = isSel and Theme.Accent or Color3.fromRGB(255, 255, 255),
+                        Transparency = isSel and 0.05 or 0.80,
+                        Thickness = isSel and 1.6 or 1,
+                    })
+                    tween(entry.Card, 0.16, {
+                        BackgroundColor3 = isSel and Color3.fromRGB(22, 36, 62) or Color3.fromRGB(15, 23, 38),
+                        BackgroundTransparency = isSel and 0.30 or 0.42,
+                    })
+                    entry.Label.TextColor3 = isSel and Color3.fromRGB(255, 255, 255) or Theme.TextSecondary
+                end
+
+                refreshPinVisual()
+                refreshEquipVisual()
+            end
+
+            local function applyFilters()
+                local q = (SkinSearchInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+                local visibleIdx = 0
+                for _, entry in ipairs(cardEntries) do
+                    local sk = entry.Skin
+                    local catOk = (activeCategory == "All") or (tostring(sk.Category or ""):lower() == activeCategory:lower())
+                    local rarOk = (activeRarity == "All") or (tostring(sk.Rarity or ""):lower() == activeRarity:lower())
+                    local qOk = (q == "") or (tostring(sk.Name or ""):lower():find(q, 1, true) ~= nil)
+                    local show = catOk and rarOk and qOk
+                    entry.Card.Visible = show
+                    if show then
+                        visibleIdx = visibleIdx + 1
+                        local sid = sk.Id or sk.Name
+                        entry.Card.LayoutOrder = (pinnedMap[sid] and 0 or 1000) + visibleIdx
+                    end
+                end
+                task.defer(syncCanvas)
+            end
+
+            local function rebuildGrid()
+                for _, ch in ipairs(GridFrame:GetChildren()) do
+                    if ch:IsA("GuiObject") then ch:Destroy() end
+                end
+                cardEntries = {}
+
+                for idx, skin in ipairs(skinsData) do
+                    local sid = skin.Id or skin.Name or ("skin_" .. tostring(idx))
+                    local rCol = getRarityColor(skin.Rarity)
+
+                    local card = create("TextButton", {
+                        Name = "SkinCard_" .. tostring(sid),
+                        LayoutOrder = idx,
+                        BackgroundColor3 = Color3.fromRGB(15, 23, 38),
+                        BackgroundTransparency = 0.42,
+                        AutoButtonColor = false,
+                        ClipsDescendants = true,
+                        Text = "",
+                        ZIndex = 5,
+                        Parent = GridFrame,
+                    })
+                    addCorner(card, 11)
+                    local cStroke = addStroke(card, Color3.fromRGB(255, 255, 255), 0.80, 1)
+
+                    -- Top-left subtle rarity dot
+                    local rDot = create("Frame", {
+                        Position = UDim2.fromOffset(8, 8),
+                        Size = UDim2.fromOffset(6, 6),
+                        BackgroundColor3 = rCol,
+                        BorderSizePixel = 0,
+                        ZIndex = 7,
+                        Parent = card,
+                    })
+                    addCorner(rDot, 99)
+
+                    -- Top-right tiny pin indicator (shown when skin is pinned)
+                    local pinMark = createIcon("pin", 11, Theme.AccentBright, card, 7, 45)
+                    pinMark.AnchorPoint = Vector2.new(1, 0)
+                    pinMark.Position = UDim2.new(1, -7, 0, 6)
+                    pinMark.Visible = (pinnedMap[sid] == true)
+
+                    -- 3D Thumbnail Viewport OR 2D Thumbnail Image
+                    if skin.Thumbnail or skin.Image then
+                        create("ImageLabel", {
+                            AnchorPoint = Vector2.new(0.5, 0),
+                            Position = UDim2.new(0.5, 0, 0, 8),
+                            Size = UDim2.new(1, -20, 0, 74),
+                            BackgroundTransparency = 1,
+                            Image = resolveIconAsset(skin.Thumbnail or skin.Image),
+                            ScaleType = Enum.ScaleType.Fit,
+                            ZIndex = 6,
+                            Parent = card,
+                        })
+                    else
+                        local vp = create("ViewportFrame", {
+                            Position = UDim2.fromOffset(6, 4),
+                            Size = UDim2.new(1, -12, 0, 80),
+                            BackgroundTransparency = 1,
+                            Ambient = Color3.fromRGB(190, 205, 228),
+                            LightColor = Color3.fromRGB(255, 255, 255),
+                            LightDirection = Vector3.new(-1, -1.4, -1),
+                            ZIndex = 6,
+                            Parent = card,
+                        })
+                        local wm = create("WorldModel", { Parent = vp })
+                        local cam = create("Camera", { FieldOfView = 36, Parent = vp })
+                        vp.CurrentCamera = cam
+
+                        local mdl, rad = buildCentered3DModel(skin)
+                        mdl.Parent = wm
+                        local d = (rad / math.sin(math.rad(18))) * (skin.ThumbZoom or skin.Zoom or 1.12)
+                        local cf = CFrame.fromEulerAnglesYXZ(math.rad(-12), math.rad(28), 0) * CFrame.new(0, 0, d)
+                        cam.CFrame = CFrame.lookAt(cf.Position, Vector3.zero)
+                    end
+
+                    local nameLbl = create("TextLabel", {
+                        AnchorPoint = Vector2.new(0.5, 1),
+                        Position = UDim2.new(0.5, 0, 1, -7),
+                        Size = UDim2.new(1, -14, 0, 18),
+                        BackgroundTransparency = 1,
+                        FontFace = Theme.FontSemiBold,
+                        Text = tostring(skin.Name or sid),
+                        TextColor3 = Theme.TextSecondary,
+                        TextSize = 12,
+                        TextTruncate = Enum.TextTruncate.AtEnd,
+                        ZIndex = 7,
+                        Parent = card,
+                    })
+
+                    local entry = { Skin = skin, Card = card, Stroke = cStroke, Label = nameLbl, PinMark = pinMark }
+                    table.insert(cardEntries, entry)
+
+                    connect(card.MouseEnter, function()
+                        if selectedSkin ~= skin then
+                            tween(cStroke, 0.12, { Transparency = 0.58 })
+                            tween(card, 0.12, { BackgroundTransparency = 0.34 })
+                        end
+                    end)
+                    connect(card.MouseLeave, function()
+                        if selectedSkin ~= skin then
+                            tween(cStroke, 0.12, { Transparency = 0.80 })
+                            tween(card, 0.12, { BackgroundTransparency = 0.42 })
+                        end
+                    end)
+                    connect(card.MouseButton1Click, function()
+                        loadIntoMainStage(skin)
+                        safeCallback(scOpts.OnSelect, skin)
+                        SkinHandle:_emit(sid)
+                        if autoEquip then
+                            equippedId = sid
+                            SkinHandle.Equipped = sid
+                            refreshEquipVisual()
+                            safeCallback(scOpts.OnEquip, skin, true)
+                        end
+                    end)
+                end
+
+                applyFilters()
+                if not selectedSkin and #skinsData > 0 then
+                    loadIntoMainStage(skinsData[1])
+                end
+            end
+
+            -- Build Category Pills
+            local function refreshCatVisuals()
+                for _, cb in ipairs(catButtons) do
+                    local act = (cb.Name == activeCategory)
+                    tween(cb.Btn, 0.14, { BackgroundTransparency = act and 0.88 or 1 })
+                    tween(cb.Stroke, 0.14, { Transparency = act and 0.62 or 1 })
+                    cb.Label.TextColor3 = act and Color3.fromRGB(255, 255, 255) or Theme.TextMuted
+                end
+            end
+
+            for idx, catName in ipairs(categories) do
+                local btn = create("TextButton", {
+                    LayoutOrder = idx,
+                    Size = UDim2.fromOffset(0, 28),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundColor3 = Color3.fromRGB(165, 205, 255),
+                    BackgroundTransparency = 1,
+                    AutoButtonColor = false,
+                    Text = "",
+                    ZIndex = 6,
+                    Parent = CatHolder,
+                })
+                addCorner(btn, 8)
+                local st = addStroke(btn, Theme.AccentBright, 1, 1)
+                addPadding(btn, 0, 12, 0, 12)
+                local lbl = create("TextLabel", {
+                    Size = UDim2.fromOffset(0, 28),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = tostring(catName),
+                    TextColor3 = Theme.TextMuted,
+                    TextSize = 13,
+                    ZIndex = 6,
+                    Parent = btn,
+                })
+                table.insert(catButtons, { Name = catName, Btn = btn, Stroke = st, Label = lbl })
+                connect(btn.MouseButton1Click, function()
+                    activeCategory = catName
+                    refreshCatVisuals()
+                    applyFilters()
+                end)
+            end
+            refreshCatVisuals()
+
+            -- Build Rarity Filter Pills ("All" + each configured rarity with colored dot)
+            local allRarities = { { Name = "All", Color = nil } }
+            for _, r in ipairs(rarities) do table.insert(allRarities, r) end
+
+            local function refreshRarityVisuals()
+                for _, rb in ipairs(rarityButtons) do
+                    local act = (rb.Name == activeRarity)
+                    tween(rb.Btn, 0.14, { BackgroundTransparency = act and 0.86 or 0.94 })
+                    tween(rb.Stroke, 0.14, {
+                        Color = act and (rb.Color or Theme.AccentBright) or Theme.Border,
+                        Transparency = act and 0.45 or 0.84,
+                    })
+                    rb.Label.TextColor3 = act and Color3.fromRGB(255, 255, 255) or Theme.TextSecondary
+                end
+            end
+
+            for idx, rInfo in ipairs(allRarities) do
+                local btn = create("TextButton", {
+                    LayoutOrder = idx,
+                    Size = UDim2.fromOffset(0, 24),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundColor3 = Theme.SurfaceBg,
+                    BackgroundTransparency = 0.94,
+                    AutoButtonColor = false,
+                    Text = "",
+                    ZIndex = 6,
+                    Parent = RarityRow,
+                })
+                addCorner(btn, 7)
+                local st = addStroke(btn, Theme.Border, 0.84, 1)
+                addPadding(btn, 0, 9, 0, 9)
+                create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 5),
+                    Parent = btn,
+                })
+                if rInfo.Color then
+                    local d = create("Frame", {
+                        LayoutOrder = 1,
+                        Size = UDim2.fromOffset(6, 6),
+                        BackgroundColor3 = rInfo.Color,
+                        BorderSizePixel = 0,
+                        ZIndex = 7,
+                        Parent = btn,
+                    })
+                    addCorner(d, 99)
+                end
+                local lbl = create("TextLabel", {
+                    LayoutOrder = 2,
+                    Size = UDim2.fromOffset(0, 20),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = rInfo.Name,
+                    TextColor3 = Theme.TextSecondary,
+                    TextSize = 11,
+                    ZIndex = 7,
+                    Parent = btn,
+                })
+                table.insert(rarityButtons, { Name = rInfo.Name, Color = rInfo.Color, Btn = btn, Stroke = st, Label = lbl })
+                connect(btn.MouseButton1Click, function()
+                    activeRarity = rInfo.Name
+                    refreshRarityVisuals()
+                    applyFilters()
+                end)
+            end
+            refreshRarityVisuals()
+
+            connect(SkinSearchInput:GetPropertyChangedSignal("Text"), applyFilters)
+
+            -- Pin & Equip button callbacks
+            connect(PinBtn.MouseButton1Click, function()
+                if not selectedSkin then return end
+                local sid = selectedSkin.Id or selectedSkin.Name
+                pinnedMap[sid] = not pinnedMap[sid]
+                for _, entry in ipairs(cardEntries) do
+                    if (entry.Skin.Id or entry.Skin.Name) == sid then
+                        entry.PinMark.Visible = pinnedMap[sid] == true
+                    end
+                end
+                refreshPinVisual()
+                applyFilters()
+                safeCallback(scOpts.OnPin, selectedSkin, pinnedMap[sid] == true)
+                Window:Notify({
+                    Text = selectedSkin.Name .. (pinnedMap[sid] and " pinned" or " unpinned"),
+                    Type = "info",
+                    Duration = 2,
+                })
+            end)
+
+            if EquipBtn then
+                connect(EquipBtn.MouseButton1Click, function()
+                    if not selectedSkin then return end
+                    local sid = selectedSkin.Id or selectedSkin.Name
+                    equippedId = sid
+                    SkinHandle.Equipped = sid
+                    refreshEquipVisual()
+                    safeCallback(scOpts.OnEquip, selectedSkin, true)
+                    Window:Notify({
+                        Text = "Equipped: " .. tostring(selectedSkin.Name),
+                        Type = "success",
+                        Duration = 2.2,
+                    })
+                end)
+            end
+
+            -- Public Handle Methods + ConfigManager Flag Integration
+            function SkinHandle:Select(idOrName, silent)
+                for _, sk in ipairs(skinsData) do
+                    if sk.Id == idOrName or sk.Name == idOrName then
+                        loadIntoMainStage(sk)
+                        if not silent then safeCallback(scOpts.OnSelect, sk) end
+                        self:_emit(sk.Id or sk.Name)
+                        return true
+                    end
+                end
+                return false
+            end
+
+            function SkinHandle:Set(idOrName, silent)
+                return self:Select(idOrName, silent)
+            end
+
+            function SkinHandle:Get() return self.Value end
+            function SkinHandle:GetSelectedSkin() return selectedSkin end
+
+            function SkinHandle:SetSkins(newList)
+                skinsData = newList or {}
+                selectedSkin = nil
+                rebuildGrid()
+            end
+
+            function SkinHandle:AddSkin(skinData)
+                if type(skinData) == "table" then
+                    table.insert(skinsData, skinData)
+                    rebuildGrid()
+                end
+            end
+
+            function SkinHandle:SetCategory(cat)
+                activeCategory = cat or "All"
+                refreshCatVisuals()
+                applyFilters()
+            end
+
+            function SkinHandle:SetRarity(rar)
+                activeRarity = rar or "All"
+                refreshRarityVisuals()
+                applyFilters()
+            end
+
+            function SkinHandle:Serialize()
+                return { Selected = self.Value, Equipped = equippedId }
+            end
+
+            function SkinHandle:Deserialize(data)
+                if type(data) == "table" then
+                    if data.Equipped then equippedId = data.Equipped; self.Equipped = equippedId end
+                    if data.Selected then self:Select(data.Selected) end
+                    refreshEquipVisual()
+                elseif type(data) == "string" then
+                    self:Select(data)
+                end
+            end
+
+            registerFlag(flag, SkinHandle)
+            rebuildGrid()
+            return SkinHandle
         end
 
         return Tab
