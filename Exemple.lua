@@ -36,6 +36,7 @@ local function launchMainHub(keyInfo)
     ----------------------------------------------------------------------------
     local DashboardTab = Hub:AddTab({ Name = "Dashboard",         Icon = "home" })
     local AutoFarmTab  = Hub:AddTab({ Name = "Auto Farm",         Icon = "crosshair", Header = "Auto Farm & Live Telemetry" })
+    local SkinsTab     = Hub:AddTab({ Name = "Skin Changer",      Icon = "star",      Header = "3D Skin Changer" })
     local ActionTab    = Hub:AddTab({ Name = "Actions",           Icon = "swords",    Header = "Action Controls" })
     local VisualsTab   = Hub:AddTab({ Name = "Visuals",           Icon = "eye",       Header = "Visuals & Overlay" })
     local MovementTab  = Hub:AddTab({ Name = "Movement",          Icon = "wind",      Header = "Movement Settings" })
@@ -312,6 +313,168 @@ local function launchMainHub(keyInfo)
         Increment = 0.1,
         Suffix = "s",
         SpecialValues = { [0] = "Infini" },
+    })
+
+    ----------------------------------------------------------------------------
+    -- Onglet 3D Skin Changer (ViewportFrame interactif 360° + catégories + raretés)
+    ----------------------------------------------------------------------------
+    local function makePart(parent, size, cf, color, mat, shape)
+        local p = Instance.new("Part")
+        p.Size = size
+        p.CFrame = cf
+        p.Color = color
+        p.Material = mat or Enum.Material.SmoothPlastic
+        if shape then p.Shape = shape end
+        p.Anchored = true
+        p.CanCollide = false
+        p.TopSurface = Enum.SurfaceType.Smooth
+        p.BottomSurface = Enum.SurfaceType.Smooth
+        p.Parent = parent
+        return p
+    end
+
+    local function buildKarambitFade()
+        local m = Instance.new("Model")
+        -- Curved fade blade (4 angled segments: magenta -> violet -> cyan)
+        makePart(m, Vector3.new(0.14, 0.72, 0.42), CFrame.new(-0.32, 0.35, 0) * CFrame.Angles(0, 0, math.rad(18)),  Color3.fromRGB(168, 85, 247), Enum.Material.Neon)
+        makePart(m, Vector3.new(0.13, 0.72, 0.36), CFrame.new(-0.56, 0.96, 0) * CFrame.Angles(0, 0, math.rad(6)),   Color3.fromRGB(232, 121, 249), Enum.Material.Neon)
+        makePart(m, Vector3.new(0.11, 0.65, 0.26), CFrame.new(-0.58, 1.54, 0) * CFrame.Angles(0, 0, math.rad(-14)), Color3.fromRGB(192, 132, 252), Enum.Material.Neon)
+        makePart(m, Vector3.new(0.08, 0.50, 0.14), CFrame.new(-0.42, 1.98, 0) * CFrame.Angles(0, 0, math.rad(-32)), Color3.fromRGB(56, 189, 248), Enum.Material.Neon)
+        -- Ergonomic dark handle
+        makePart(m, Vector3.new(0.24, 0.45, 0.44), CFrame.new(0.10, -0.05, 0) * CFrame.Angles(0, 0, math.rad(-42)), Color3.fromRGB(30, 34, 42), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.24, 0.65, 0.40), CFrame.new(0.56, -0.30, 0) * CFrame.Angles(0, 0, math.rad(-68)), Color3.fromRGB(24, 28, 36), Enum.Material.Metal)
+        -- Finger ring (cyan-violet)
+        local ring = makePart(m, Vector3.new(0.22, 0.62, 0.62), CFrame.new(1.06, -0.38, 0) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(56, 189, 248), Enum.Material.Neon, Enum.PartType.Cylinder)
+        ring.Size = Vector3.new(0.20, 0.56, 0.56)
+        makePart(m, Vector3.new(0.24, 0.30, 0.30), CFrame.new(1.06, -0.38, 0) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(14, 18, 28), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+        return m
+    end
+
+    local function buildClassicSword()
+        local m = Instance.new("Model")
+        makePart(m, Vector3.new(0.14, 2.8, 0.34), CFrame.new(0, 1.35, 0), Color3.fromRGB(195, 206, 222), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.12, 0.45, 0.24), CFrame.new(0, 2.90, 0) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(215, 225, 240), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.26, 0.20, 1.15), CFrame.new(0, -0.05, 0), Color3.fromRGB(234, 179, 8), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.22, 0.85, 0.24), CFrame.new(0, -0.58, 0), Color3.fromRGB(45, 52, 66), Enum.Material.Fabric)
+        makePart(m, Vector3.new(0.32, 0.32, 0.32), CFrame.new(0, -1.06, 0), Color3.fromRGB(234, 179, 8), Enum.Material.Metal, Enum.PartType.Ball)
+        return m
+    end
+
+    local function buildDefaultKnife()
+        local m = Instance.new("Model")
+        makePart(m, Vector3.new(0.12, 1.75, 0.38), CFrame.new(0, 0.85, 0), Color3.fromRGB(150, 162, 178), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.10, 0.36, 0.24), CFrame.new(0, 1.82, -0.04) * CFrame.Angles(math.rad(-25), 0, 0), Color3.fromRGB(175, 188, 205), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.24, 0.16, 0.56), CFrame.new(0, -0.04, 0), Color3.fromRGB(202, 138, 4), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.22, 0.86, 0.30), CFrame.new(0, -0.55, 0), Color3.fromRGB(32, 37, 46), Enum.Material.Metal)
+        return m
+    end
+
+    local function buildCyberKatana()
+        local m = Instance.new("Model")
+        makePart(m, Vector3.new(0.08, 3.2, 0.20), CFrame.new(0, 1.55, 0), Color3.fromRGB(56, 189, 248), Enum.Material.Neon)
+        makePart(m, Vector3.new(0.12, 3.1, 0.10), CFrame.new(0, 1.52, 0.09), Color3.fromRGB(24, 34, 52), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.30, 0.12, 0.58), CFrame.new(0, -0.05, 0), Color3.fromRGB(59, 130, 246), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.18, 0.98, 0.22), CFrame.new(0, -0.60, 0), Color3.fromRGB(18, 24, 36), Enum.Material.Metal)
+        return m
+    end
+
+    local function buildPhantomPistol()
+        local m = Instance.new("Model")
+        makePart(m, Vector3.new(0.34, 0.42, 1.95), CFrame.new(0, 0.35, -0.20), Color3.fromRGB(26, 33, 46), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.36, 0.10, 1.65), CFrame.new(0, 0.50, -0.25), Color3.fromRGB(139, 92, 246), Enum.Material.Neon)
+        makePart(m, Vector3.new(0.30, 0.92, 0.42), CFrame.new(0, -0.22, 0.48) * CFrame.Angles(math.rad(-16), 0, 0), Color3.fromRGB(20, 25, 36), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.16, 0.16, 0.35), CFrame.new(0, 0.35, -1.25), Color3.fromRGB(148, 163, 184), Enum.Material.Metal)
+        return m
+    end
+
+    local function buildSolarRifle()
+        local m = Instance.new("Model")
+        makePart(m, Vector3.new(0.36, 0.50, 2.50), CFrame.new(0, 0.25, 0), Color3.fromRGB(30, 38, 52), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.38, 0.12, 2.10), CFrame.new(0, 0.42, -0.10), Color3.fromRGB(249, 115, 22), Enum.Material.Neon)
+        makePart(m, Vector3.new(0.20, 0.20, 1.25), CFrame.new(0, 0.30, -1.75), Color3.fromRGB(70, 82, 100), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.28, 0.78, 0.38), CFrame.new(0, -0.32, 0.45) * CFrame.Angles(math.rad(-14), 0, 0), Color3.fromRGB(22, 28, 40), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.26, 0.65, 0.32), CFrame.new(0, -0.25, -0.35) * CFrame.Angles(math.rad(12), 0, 0), Color3.fromRGB(249, 115, 22), Enum.Material.Metal)
+        makePart(m, Vector3.new(0.32, 0.54, 0.90), CFrame.new(0, 0.15, 1.55), Color3.fromRGB(24, 30, 42), Enum.Material.Metal)
+        return m
+    end
+
+    SkinsTab:AddSkinChanger({
+        Flag = "SelectedSkin",
+        Categories = { "Knives", "Guns" },
+        Rarities = {
+            { Name = "Godly",   Color = Color3.fromRGB(236, 72, 153) },
+            { Name = "Ancient", Color = Color3.fromRGB(139, 92, 246) },
+            { Name = "Unique",  Color = Color3.fromRGB(249, 115, 22) },
+            { Name = "Vintage", Color = Color3.fromRGB(234, 179, 8) },
+            { Name = "Custom",  Color = Color3.fromRGB(56, 189, 248) },
+        },
+        Columns = 3,
+        PreviewHeight = 195,
+        AutoRotate = true,
+        Skins = {
+            {
+                Id = "karambit_fade",
+                Name = "Karambit",
+                Category = "Knives",
+                Rarity = "Custom",
+                BuildModel = buildKarambitFade,
+                Zoom = 1.05,
+            },
+            {
+                Id = "classic_sword",
+                Name = "Classic Sword",
+                Category = "Knives",
+                Rarity = "Vintage",
+                BuildModel = buildClassicSword,
+                RotationOffset = CFrame.Angles(0, 0, math.rad(-55)),
+                Zoom = 1.05,
+            },
+            {
+                Id = "default_knife",
+                Name = "Default Knife",
+                Category = "Knives",
+                Rarity = "Unique",
+                BuildModel = buildDefaultKnife,
+                RotationOffset = CFrame.Angles(0, 0, math.rad(-55)),
+                Zoom = 1.05,
+            },
+            {
+                Id = "cyber_katana",
+                Name = "Cyber Katana",
+                Category = "Knives",
+                Rarity = "Godly",
+                BuildModel = buildCyberKatana,
+                RotationOffset = CFrame.Angles(0, 0, math.rad(-52)),
+                Zoom = 1.08,
+            },
+            {
+                Id = "phantom_pistol",
+                Name = "Phantom Pistol",
+                Category = "Guns",
+                Rarity = "Ancient",
+                BuildModel = buildPhantomPistol,
+                RotationOffset = CFrame.Angles(0, math.rad(90), 0),
+                Zoom = 1.10,
+            },
+            {
+                Id = "solar_rifle",
+                Name = "Solar Rifle",
+                Category = "Guns",
+                Rarity = "Unique",
+                BuildModel = buildSolarRifle,
+                RotationOffset = CFrame.Angles(0, math.rad(90), 0),
+                Zoom = 1.10,
+            },
+        },
+        OnSelect = function(skin)
+            print("[SynoraHub Skins] Preview:", skin.Name, skin.Rarity)
+        end,
+        OnEquip = function(skin)
+            print("[SynoraHub Skins] Equipped:", skin.Name)
+        end,
+        OnPin = function(skin, isPinned)
+            print("[SynoraHub Skins] Pinned:", skin.Name, isPinned)
+        end,
     })
 
     ----------------------------------------------------------------------------
