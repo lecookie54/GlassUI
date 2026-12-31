@@ -539,6 +539,13 @@ local function launchMainHub(keyInfo)
             Hub:SetMinimizeStyle(style)
         end,
     })
+    InfoCard:AddButton({
+        Name = "Join Discord",
+        Icon = "discord",
+        Callback = function()
+            Hub:OpenDiscord("https://discord.gg/5w6ZKtkbx5")
+        end,
+    })
     InfoCard:AddLabel("SynoraHub · GlassUI v" .. GlassUI.Version .. " — PlaceId: " .. Hub.PlaceId)
     InfoCard:AddButton({
         Name = "Unload SynoraHub",
@@ -570,8 +577,8 @@ GlassUI:CreateKeyLoader({
     SaveKeyFile = "saved_key.txt",
     RememberDefault = true,
     AutoVerify = true,
-    GetKeyUrl = "https://synorahub.example/get-key",
-    DiscordUrl = "https://discord.gg/synorahub",
+    GetKeyUrl = "https://discord.gg/5w6ZKtkbx5",
+    DiscordUrl = "https://discord.gg/5w6ZKtkbx5",
     Blur = true,
     BlurSize = 10,
     Snow = true,
