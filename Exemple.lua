@@ -1,5 +1,5 @@
 --[[
-    SynoraHub — Exemple complet GlassUI v5.0 (Thèmes dynamiques, Share Codes, Tooltips, Catégories, Sons UI)
+    SynoraHub — Exemple complet GlassUI v5.1 (Liquid Glass tinté par thème, Logs modernisés, Active Features HUD, AFK Eco OLED)
     Clés de test :
       - "SYNORA-PREMIUM" : accès Premium (footer sans timer de clé)
       - "SYNORA-FREE"    : accès Free avec timer 11h 42m dans le footer
@@ -574,9 +574,11 @@ local function launchMainHub(keyInfo)
     -- IgnoreStopAll = true : reste activé même quand on clique sur "Stop all"
     ConfigCard:AddToggle({
         Name = "Anti-AFK (Keep on Stop all)",
+        ShortName = "Anti-AFK",
         Flag = "AntiAFK",
         Default = true,
         IgnoreStopAll = true,
+        Tooltip = "Empêche l'expulsion AFK et reste protégé lorsque vous cliquez sur Stop all.",
     })
 
     ConfigCard:AddToggle({
@@ -591,7 +593,7 @@ local function launchMainHub(keyInfo)
     })
 
     ConfigCard:AddToggle({
-        Name = "Show Keybind List",
+        Name = "Show Active Features HUD",
         Flag = "ShowKeybindList",
         Default = true,
         IgnoreStopAll = true,
@@ -601,16 +603,28 @@ local function launchMainHub(keyInfo)
         end,
     })
 
+    ConfigCard:AddDropdown({
+        Name = "HUD filter mode",
+        Flag = "HudFilterMode",
+        Options = { "All active", "Keybinds only" },
+        Default = "All active",
+        Tooltip = "Choisissez d'afficher toutes les options actives ou uniquement celles avec raccourci clavier.",
+        Callback = function(mode)
+            Hub:SetKeybindListMode(mode)
+        end,
+    })
+
     ConfigCard:AddButton({
         Name = "Enable AFK Eco Screen",
+        Tooltip = "Coupe le rendu 3D + limite les FPS à 15 pour économiser GPU et batterie.",
         Callback = function()
-            Hub:SetAfkScreen(true, function(elapsed)
+            Hub:SetAfkScreen(true, function(elapsed, live)
                 return {
                     { Label = "Cycles", Value = tostring(farmCycles) },
                     { Label = "Status", Value = Hub.Flags.AutoFarm.Value and "Farming" or "Idle" },
-                    { Label = "Mode",   Value = "Eco 3D Off" },
+                    { Label = "Net",    Value = live.NetText },
                 }
-            end)
+            end, { FpsCap = 15 })
         end,
     })
 
