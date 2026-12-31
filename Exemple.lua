@@ -1,5 +1,5 @@
 --[[
-    SynoraHub — Exemple complet GlassUI v4.3 (Key Loader + Farm + 3D Skin Changer Option B + Minimize Pill/Icon)
+    SynoraHub — Exemple complet GlassUI v5.0 (Thèmes dynamiques, Share Codes, Tooltips, Catégories, Sons UI)
     Clés de test :
       - "SYNORA-PREMIUM" : accès Premium (footer sans timer de clé)
       - "SYNORA-FREE"    : accès Free avec timer 11h 42m dans le footer
@@ -23,6 +23,10 @@ local function launchMainHub(keyInfo)
         AutoLoad = true,        -- Charge automatiquement le dernier profil sauvegardé pour ce jeu
         FloatingButton = "Auto", -- "Auto" (toujours visible sur mobile/tactile), true (quand masqué), "Always", ou false
         MinimizeStyle = "Pill",  -- "Pill" (pilule compacte 248×42) ou "Icon" (bouton carré flottant 44×44)
+        Watermark = true,        -- Pilule HUD flottante (reste visible même hub fermé avec [Insert])
+        KeybindList = true,      -- Mini-carte live des options actives & touches (visible même hub fermé)
+        AccentPreset = "Liquid Blue", -- "Liquid Blue" | "Amethyst" | "Emerald" | "Crimson" | "Ice White" | "Sunset Amber"
+        Sounds = true,           -- Micro-sons UI doux (désactivables dans Settings)
         DefaultProfile = "Default",
         Profiles = { "Default", "Farm", "Boss" },
         IsPremium = keyInfo.IsPremium ~= false,
@@ -33,16 +37,21 @@ local function launchMainHub(keyInfo)
     })
 
     ----------------------------------------------------------------------------
-    -- Onglets de la barre latérale (avec pastille bleue d'activité automatique)
+    -- Onglets de la barre latérale (catégories GENERAL / GAMEPLAY / SYSTEM + pastille d'activité auto)
     ----------------------------------------------------------------------------
+    Hub:AddSidebarCategory("GENERAL")
     local DashboardTab = Hub:AddTab({ Name = "Dashboard",         Icon = "home" })
     local AutoFarmTab  = Hub:AddTab({ Name = "Auto Farm",         Icon = "crosshair", Header = "Auto Farm & Live Telemetry" })
+
+    Hub:AddSidebarCategory("GAMEPLAY")
     local SkinsTab     = Hub:AddTab({ Name = "Skin Changer",      Icon = "star",      Header = "3D Skin Changer" })
     local ActionTab    = Hub:AddTab({ Name = "Actions",           Icon = "swords",    Header = "Action Controls" })
     local VisualsTab   = Hub:AddTab({ Name = "Visuals",           Icon = "eye",       Header = "Visuals & Overlay" })
     local MovementTab  = Hub:AddTab({ Name = "Movement",          Icon = "wind",      Header = "Movement Settings" })
     local LocationsTab = Hub:AddTab({ Name = "Locations",         Icon = "map-pin",   Header = "Waypoints & Zones" })
     local InventoryTab = Hub:AddTab({ Name = "Inventory",         Icon = "briefcase", Header = "Items & Utilities" })
+
+    Hub:AddSidebarCategory("SYSTEM")
     local SettingsTab  = Hub:AddTab({ Name = "Settings & Config", Icon = "settings",  Header = "Settings & Configuration" })
 
     ----------------------------------------------------------------------------
@@ -54,6 +63,7 @@ local function launchMainHub(keyInfo)
         Name = "Primary task mode",
         Flag = "PrimaryTask",
         Default = true,
+        Tooltip = "Active la routine principale. Cliquez sur l'icône engrenage pour régler le délai et la priorité.",
         Settings = function(sub)
             sub:AddSlider({
                 Name = "Task delay",
@@ -129,6 +139,14 @@ local function launchMainHub(keyInfo)
         Flag = "HighlightMarkers",
         Default = true,
         Keybind = Enum.KeyCode.V,
+        ColorPicker = {
+            Flag = "HighlightColor",
+            Default = Color3.fromRGB(59, 130, 246),
+            Transparency = 0.25,
+            Callback = function(col, trans)
+                -- print("Highlight color:", col, trans)
+            end,
+        },
         Callback = function(state)
             print("Highlight markers:", state)
         end,
@@ -172,6 +190,7 @@ local function launchMainHub(keyInfo)
         Max = 150,
         Default = 120,
         Suffix = "°",
+        Tooltip = "Ajuste le champ de vision de la caméra. Cliquez sur la valeur pour saisir un nombre exact.",
     })
 
     ActionCard:AddSlider({
@@ -237,6 +256,25 @@ local function launchMainHub(keyInfo)
         },
     })
 
+    -- Barre de progression lumineuse (niveau / quête / inventaire)
+    local FarmProgress = FarmTelemetry:AddProgressBar({
+        Name = "Quest progress",
+        Value = 78,
+        Min = 0,
+        Max = 100,
+        RightText = "Lv. 42 · 78%",
+    })
+
+    local FarmLogsCard = AutoFarmTab:AddSection({ Title = "LIVE ACTIVITY LOGS", Side = "Left" })
+    local FarmLogs = FarmLogsCard:AddLogViewer({
+        Height = 138,
+        MaxLines = 100,
+        ShowTimestamps = true,
+    })
+    FarmLogs:Info("SynoraHub farm engine initialized")
+    FarmLogs:Drop("Obtained Mythic Crystal (+250 XP)")
+    FarmLogs:Warn("Inventory at 78% capacity")
+
     local FarmControls = AutoFarmTab:AddSection({ Title = "FARM CONTROLS", Side = "Right" })
 
     local farmCycles = 0
@@ -268,20 +306,27 @@ local function launchMainHub(keyInfo)
         OnStart = function()
             farmStart = os.time()
             FarmStatus:Set("Actif", "active")
+            FarmLogs:Info("Auto Farm started")
         end,
         OnStop = function()
             FarmStatus:Set("En pause", "paused")
+            FarmLogs:Warn("Auto Farm paused")
         end,
         Loop = function()
             farmCycles = farmCycles + 1
             local elapsed = math.max(1, os.time() - farmStart)
             local mins = math.floor(elapsed / 60)
             local secs = elapsed % 60
+            local pct = (78 + farmCycles * 2) % 101
             FarmStats:SetAll({
                 targets = tostring((farmCycles % 12) + 1),
                 gains   = tostring(math.floor(farmCycles * 3600 / elapsed)),
                 session = string.format("%02d:%02d", mins, secs),
             })
+            FarmProgress:Set(pct, string.format("Lv. 42 · %d%%", pct))
+            if farmCycles % 4 == 0 then
+                FarmLogs:Drop("Cycle #" .. tostring(farmCycles) .. " completed (+120 coins)")
+            end
         end,
     })
 
@@ -463,7 +508,57 @@ local function launchMainHub(keyInfo)
     })
 
     ----------------------------------------------------------------------------
-    -- Onglet Settings & Config (IgnoreStopAll, Mode Éco AFK, Unload)
+    -- Onglet Visuals (Color Picker Liquid Glass + Sélecteur de joueurs auto)
+    ----------------------------------------------------------------------------
+    local VisColorsCard = VisualsTab:AddSection({ Title = "ESP COLORS & STYLES", Side = "Left" })
+
+    VisColorsCard:AddToggle({
+        Name = "Player Chams",
+        Flag = "PlayerChams",
+        Default = true,
+        ColorPicker = {
+            Flag = "ChamsColor",
+            Default = Color3.fromRGB(56, 189, 248),
+            Transparency = 0.35,
+            Rainbow = false,
+        },
+    })
+
+    VisColorsCard:AddColorPicker({
+        Name = "Accent glow color",
+        Flag = "AccentGlowColor",
+        Default = Color3.fromRGB(139, 92, 246),
+        Transparency = 0.15,
+        Rainbow = false,
+        Callback = function(col, trans)
+            -- print("Accent glow:", col, trans)
+        end,
+    })
+
+    local VisPlayersCard = VisualsTab:AddSection({ Title = "PLAYER TARGETING", Side = "Right" })
+
+    VisPlayersCard:AddPlayerDropdown({
+        Name = "Spectate / Focus",
+        Flag = "FocusPlayer",
+        ExcludeLocalPlayer = false,
+        Searchable = true,
+        Callback = function(plr)
+            if plr then
+                Hub:Notify({ Text = "Selected player: " .. plr.DisplayName, Type = "info", Duration = 2 })
+            end
+        end,
+    })
+
+    VisPlayersCard:AddPlayerDropdown({
+        Name = "Whitelist players",
+        Flag = "WhitelistPlayers",
+        ExcludeLocalPlayer = true,
+        Multi = true,
+        Searchable = true,
+    })
+
+    ----------------------------------------------------------------------------
+    -- Onglet Settings & Config (IgnoreStopAll, Mode Éco AFK, Dialog, Unload)
     ----------------------------------------------------------------------------
     local ConfigCard = SettingsTab:AddSection({ Title = "INTERFACE & PROFILES", Side = "Left" })
 
@@ -482,6 +577,28 @@ local function launchMainHub(keyInfo)
         Flag = "AntiAFK",
         Default = true,
         IgnoreStopAll = true,
+    })
+
+    ConfigCard:AddToggle({
+        Name = "Show Watermark HUD",
+        Flag = "ShowWatermark",
+        Default = true,
+        IgnoreStopAll = true,
+        HideFromKeybindList = true,
+        Callback = function(state)
+            Hub:SetWatermark(state)
+        end,
+    })
+
+    ConfigCard:AddToggle({
+        Name = "Show Keybind List",
+        Flag = "ShowKeybindList",
+        Default = true,
+        IgnoreStopAll = true,
+        HideFromKeybindList = true,
+        Callback = function(state)
+            Hub:SetKeybindList(state)
+        end,
     })
 
     ConfigCard:AddButton({
@@ -505,7 +622,46 @@ local function launchMainHub(keyInfo)
         end,
     })
 
+    ConfigCard:AddButton({
+        Name = "Export Share Code",
+        Icon = "copy",
+        Tooltip = "Copie un code SYNORA1:... contenant toute votre config + thème pour le partager sur Discord.",
+        Callback = function()
+            Hub:ExportConfig(true)
+        end,
+    })
+
+    ConfigCard:AddButton({
+        Name = "Import Share Code",
+        Icon = "clipboard",
+        Tooltip = "Collez le code de profil d'un ami pour appliquer instantanément ses réglages.",
+        Callback = function()
+            Hub:OpenImportDialog()
+        end,
+    })
+
     local InfoCard = SettingsTab:AddSection({ Title = "APPEARANCE & ABOUT", Side = "Right" })
+    InfoCard:AddDropdown({
+        Name = "Accent theme",
+        Flag = "AccentTheme",
+        Options = Hub:GetAccentPresets(),
+        Default = "Liquid Blue",
+        Tooltip = "Change dynamiquement la couleur d'accent de toute l'interface en 1 clic.",
+        Callback = function(preset)
+            Hub:SetAccent(preset)
+        end,
+    })
+    InfoCard:AddToggle({
+        Name = "UI Micro-sounds",
+        Flag = "UISounds",
+        Default = true,
+        IgnoreStopAll = true,
+        HideFromKeybindList = true,
+        Tooltip = "Active de légers clics audio sur les onglets, toggles et notifications.",
+        Callback = function(state)
+            Hub:SetSoundsEnabled(state)
+        end,
+    })
     InfoCard:AddSlider({
         Name = "UI Opacity",
         Flag = "UIOpacity",
@@ -549,8 +705,18 @@ local function launchMainHub(keyInfo)
     InfoCard:AddLabel("SynoraHub · GlassUI v" .. GlassUI.Version .. " — PlaceId: " .. Hub.PlaceId)
     InfoCard:AddButton({
         Name = "Unload SynoraHub",
+        Icon = "power",
         Callback = function()
-            Hub:Unload()
+            Hub:Dialog({
+                Title = "Unload SynoraHub?",
+                Text = "All active loops, connections and UI elements will be stopped cleanly.",
+                Danger = true,
+                ConfirmText = "Unload",
+                CancelText = "Cancel",
+                OnConfirm = function()
+                    Hub:Unload()
+                end,
+            })
         end,
     })
 
