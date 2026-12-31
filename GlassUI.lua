@@ -592,6 +592,44 @@ local function readFromClipboard()
     return nil
 end
 
+local function openExternalUrl(url)
+    url = tostring(url or "")
+    if #url == 0 then return false, false end
+    local copied = copyToClipboard(url)
+    local opened = false
+
+    -- Use executor's documented URL opener if available (most executors restrict browser launch for security)
+    local openFn = (type(openurl) == "function" and openurl)
+        or (type(open_url) == "function" and open_url)
+        or (type(OpenUrl) == "function" and OpenUrl)
+    if openFn then
+        local ok = pcall(openFn, url)
+        if ok then opened = true end
+    end
+
+    if not opened then
+        local okGui, guiService = pcall(function() return game:GetService("GuiService") end)
+        if okGui and guiService and type(guiService.OpenBrowserWindow) == "function" then
+            local ok = pcall(function() guiService:OpenBrowserWindow(url) end)
+            if ok then opened = true end
+        end
+    end
+
+    return copied, opened
+end
+
+function GlassUI:CopyToClipboard(text)
+    return copyToClipboard(text)
+end
+
+function GlassUI:OpenUrl(url)
+    return openExternalUrl(url)
+end
+
+function GlassUI:OpenDiscord(inviteUrl)
+    return openExternalUrl(inviteUrl)
+end
+
 --------------------------------------------------------------------------------
 -- Shared Compact Frosted Toast Notification System (34px, circular blue glow)
 --------------------------------------------------------------------------------
@@ -977,6 +1015,21 @@ function GlassUI:CreateWindow(options)
     function Window:GetFlag(flagName)
         local f = Window.Flags[flagName]
         return f and f.Value or nil
+    end
+
+    function Window:OpenUrl(url, customLabel)
+        local _, opened = openExternalUrl(url)
+        local label = customLabel or "Link"
+        Window:Notify({
+            Text = opened and (label .. " opened & copied to clipboard") or (label .. " copied to clipboard"),
+            Type = "info",
+            Duration = 2.6,
+        })
+        return opened
+    end
+
+    function Window:OpenDiscord(inviteUrl)
+        return Window:OpenUrl(inviteUrl, "Discord link")
     end
 
     -- Managed Loops (Hub:BindLoop(flag, delayOrFlag, fn))
@@ -5050,8 +5103,30 @@ function GlassUI:CreateWindow(options)
                     addGlassRim(btn, 0.76, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
                 end
 
-                local btnLabel = create("TextLabel", {
+                local btnInner = create("Frame", {
                     Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                    ZIndex = 7,
+                    Parent = btn,
+                })
+                create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 7),
+                    Parent = btnInner,
+                })
+
+                if opts.Icon then
+                    local bIco = createIcon(opts.Icon, opts.IconSize or 15, opts.IconColor or Color3.fromRGB(255, 255, 255), btnInner, 8)
+                    bIco.LayoutOrder = opts.IconRight and 2 or 1
+                end
+
+                local btnLabel = create("TextLabel", {
+                    LayoutOrder = opts.IconRight and 1 or 2,
+                    Size = UDim2.fromOffset(0, 20),
+                    AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundTransparency = 1,
                     FontFace = Theme.FontSemiBold,
                     Text = name,
@@ -5059,7 +5134,7 @@ function GlassUI:CreateWindow(options)
                     TextTransparency = 0,
                     TextSize = 13,
                     ZIndex = 8,
-                    Parent = btn,
+                    Parent = btnInner,
                 })
 
                 connect(btn.MouseEnter, function()
@@ -7735,21 +7810,27 @@ function GlassUI:CreateKeyLoader(options)
     end
 
     makeSecondaryBtn(0, 0, "Get key", "arrow-up-right", false, function()
+        local _, opened = openExternalUrl(getKeyUrl)
         if type(options.OnGetKey) == "function" then
-            safeCallback(options.OnGetKey, getKeyUrl)
-        else
-            copyToClipboard(getKeyUrl)
+            safeCallback(options.OnGetKey, getKeyUrl, opened)
         end
-        Loader:Notify({ Text = "Key link copied to clipboard", Type = "info", Duration = 2.6 })
+        Loader:Notify({
+            Text = opened and "Key link opened & copied" or "Key link copied to clipboard",
+            Type = "info",
+            Duration = 2.6,
+        })
     end)
 
     makeSecondaryBtn(0.5, 5, "Discord", "discord", true, function()
+        local _, opened = openExternalUrl(discordUrl)
         if type(options.OnDiscord) == "function" then
-            safeCallback(options.OnDiscord, discordUrl)
-        else
-            copyToClipboard(discordUrl)
+            safeCallback(options.OnDiscord, discordUrl, opened)
         end
-        Loader:Notify({ Text = "Discord link copied to clipboard", Type = "info", Duration = 2.6 })
+        Loader:Notify({
+            Text = opened and "Discord opened & link copied" or "Discord link copied to clipboard",
+            Type = "info",
+            Duration = 2.6,
+        })
     end)
 
     ----------------------------------------------------------------------------
