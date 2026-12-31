@@ -24,7 +24,7 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 
 local GlassUI = {
-    Version = "5.0.0",
+    Version = "5.1.0",
     Windows = {},
 }
 
@@ -172,34 +172,76 @@ GlassUI.Icons = LucideIcons
 
 GlassUI.AccentPresets = {
     ["Liquid Blue"] = {
-        Accent       = Color3.fromRGB(59, 130, 246),
-        AccentDeep   = Color3.fromRGB(37, 99, 235),
-        AccentBright = Color3.fromRGB(96, 165, 250),
+        Accent             = Color3.fromRGB(59, 130, 246),
+        AccentDeep         = Color3.fromRGB(37, 99, 235),
+        AccentBright       = Color3.fromRGB(96, 165, 250),
+        WindowTop          = Color3.fromRGB(22, 33, 52),
+        WindowMid          = Color3.fromRGB(17, 26, 43),
+        WindowBottom       = Color3.fromRGB(14, 22, 38),
+        SidebarBg          = Color3.fromRGB(9, 14, 24),
+        CardBg             = Color3.fromRGB(22, 32, 52),
+        WindowBorderTop    = Color3.fromRGB(226, 238, 255),
+        WindowBorderBottom = Color3.fromRGB(148, 163, 184),
     },
     ["Amethyst"] = {
-        Accent       = Color3.fromRGB(139, 92, 246),
-        AccentDeep   = Color3.fromRGB(109, 40, 217),
-        AccentBright = Color3.fromRGB(167, 139, 250),
+        Accent             = Color3.fromRGB(139, 92, 246),
+        AccentDeep         = Color3.fromRGB(109, 40, 217),
+        AccentBright       = Color3.fromRGB(167, 139, 250),
+        WindowTop          = Color3.fromRGB(34, 24, 54),
+        WindowMid          = Color3.fromRGB(25, 18, 42),
+        WindowBottom       = Color3.fromRGB(20, 14, 34),
+        SidebarBg          = Color3.fromRGB(15, 10, 26),
+        CardBg             = Color3.fromRGB(36, 26, 58),
+        WindowBorderTop    = Color3.fromRGB(237, 233, 254),
+        WindowBorderBottom = Color3.fromRGB(167, 139, 250),
     },
     ["Emerald"] = {
-        Accent       = Color3.fromRGB(16, 185, 129),
-        AccentDeep   = Color3.fromRGB(5, 150, 105),
-        AccentBright = Color3.fromRGB(52, 211, 153),
+        Accent             = Color3.fromRGB(16, 185, 129),
+        AccentDeep         = Color3.fromRGB(5, 150, 105),
+        AccentBright       = Color3.fromRGB(52, 211, 153),
+        WindowTop          = Color3.fromRGB(17, 40, 36),
+        WindowMid          = Color3.fromRGB(13, 31, 28),
+        WindowBottom       = Color3.fromRGB(10, 24, 22),
+        SidebarBg          = Color3.fromRGB(8, 19, 17),
+        CardBg             = Color3.fromRGB(19, 44, 40),
+        WindowBorderTop    = Color3.fromRGB(209, 250, 229),
+        WindowBorderBottom = Color3.fromRGB(110, 231, 183),
     },
     ["Crimson"] = {
-        Accent       = Color3.fromRGB(239, 68, 68),
-        AccentDeep   = Color3.fromRGB(220, 38, 38),
-        AccentBright = Color3.fromRGB(248, 113, 113),
+        Accent             = Color3.fromRGB(239, 68, 68),
+        AccentDeep         = Color3.fromRGB(220, 38, 38),
+        AccentBright       = Color3.fromRGB(248, 113, 113),
+        WindowTop          = Color3.fromRGB(46, 22, 30),
+        WindowMid          = Color3.fromRGB(35, 17, 24),
+        WindowBottom       = Color3.fromRGB(27, 13, 19),
+        SidebarBg          = Color3.fromRGB(21, 10, 15),
+        CardBg             = Color3.fromRGB(49, 24, 33),
+        WindowBorderTop    = Color3.fromRGB(255, 228, 230),
+        WindowBorderBottom = Color3.fromRGB(253, 164, 175),
     },
     ["Ice White"] = {
-        Accent       = Color3.fromRGB(203, 213, 225),
-        AccentDeep   = Color3.fromRGB(148, 163, 184),
-        AccentBright = Color3.fromRGB(248, 250, 252),
+        Accent             = Color3.fromRGB(203, 213, 225),
+        AccentDeep         = Color3.fromRGB(148, 163, 184),
+        AccentBright       = Color3.fromRGB(248, 250, 252),
+        WindowTop          = Color3.fromRGB(34, 39, 48),
+        WindowMid          = Color3.fromRGB(26, 30, 38),
+        WindowBottom       = Color3.fromRGB(21, 25, 32),
+        SidebarBg          = Color3.fromRGB(16, 19, 25),
+        CardBg             = Color3.fromRGB(37, 43, 53),
+        WindowBorderTop    = Color3.fromRGB(248, 250, 252),
+        WindowBorderBottom = Color3.fromRGB(148, 163, 184),
     },
     ["Sunset Amber"] = {
-        Accent       = Color3.fromRGB(245, 158, 11),
-        AccentDeep   = Color3.fromRGB(217, 119, 6),
-        AccentBright = Color3.fromRGB(251, 191, 36),
+        Accent             = Color3.fromRGB(245, 158, 11),
+        AccentDeep         = Color3.fromRGB(217, 119, 6),
+        AccentBright       = Color3.fromRGB(251, 191, 36),
+        WindowTop          = Color3.fromRGB(45, 32, 20),
+        WindowMid          = Color3.fromRGB(35, 24, 15),
+        WindowBottom       = Color3.fromRGB(27, 18, 11),
+        SidebarBg          = Color3.fromRGB(21, 14, 9),
+        CardBg             = Color3.fromRGB(49, 35, 22),
+        WindowBorderTop    = Color3.fromRGB(254, 243, 199),
+        WindowBorderBottom = Color3.fromRGB(252, 211, 77),
     },
 }
 
@@ -280,11 +322,21 @@ local function makeFont(weight, fallbackEnum)
     return Font.fromEnum(fallbackEnum or Enum.Font.GothamMedium)
 end
 
+local function makeMonoFont(weight)
+    local ok, fontObj = pcall(function()
+        return Font.new("rbxasset://fonts/families/RobotoMono.json", weight, Enum.FontStyle.Normal)
+    end)
+    if ok and fontObj then return fontObj end
+    return Font.fromEnum(Enum.Font.Code)
+end
+
 local Fonts = {
     Regular  = makeFont(Enum.FontWeight.Medium, Enum.Font.GothamMedium),
     Medium   = makeFont(Enum.FontWeight.Medium, Enum.Font.GothamMedium),
     SemiBold = makeFont(Enum.FontWeight.SemiBold, Enum.Font.GothamSemibold),
     Bold     = makeFont(Enum.FontWeight.Bold, Enum.Font.GothamBold),
+    Mono     = makeMonoFont(Enum.FontWeight.Medium),
+    MonoBold = makeMonoFont(Enum.FontWeight.Bold),
 }
 
 --------------------------------------------------------------------------------
@@ -299,6 +351,7 @@ local DefaultTheme = {
     WindowTop          = Color3.fromRGB(22, 33, 52),  -- #162134
     WindowMid          = Color3.fromRGB(17, 26, 43),  -- #111A2B
     WindowBottom       = Color3.fromRGB(14, 22, 38),  -- #0E1626
+    SidebarBg          = Color3.fromRGB(9, 14, 24),
     WindowTransparency = 0.22,
 
     CardBg           = Color3.fromRGB(22, 32, 52),    -- Floating frosted slate cards
@@ -337,6 +390,8 @@ local DefaultTheme = {
     FontMedium   = Fonts.Medium,
     FontSemiBold = Fonts.SemiBold,
     FontBold     = Fonts.Bold,
+    FontMono     = Fonts.Mono,
+    FontMonoBold = Fonts.MonoBold,
 }
 
 --------------------------------------------------------------------------------
@@ -1200,15 +1255,31 @@ function GlassUI:CreateWindow(options)
                 appliedName = colorOrPreset
             end
             if not preset then return false end
-            Theme.Accent       = preset.Accent
-            Theme.AccentDeep   = preset.AccentDeep
-            Theme.AccentBright = preset.AccentBright
+            Theme.Accent             = preset.Accent
+            Theme.AccentDeep         = preset.AccentDeep
+            Theme.AccentBright       = preset.AccentBright
+            Theme.WindowTop          = preset.WindowTop or Theme.WindowTop
+            Theme.WindowMid          = preset.WindowMid or Theme.WindowMid
+            Theme.WindowBottom       = preset.WindowBottom or Theme.WindowBottom
+            Theme.SidebarBg          = preset.SidebarBg or Theme.SidebarBg
+            Theme.CardBg             = preset.CardBg or Theme.CardBg
+            Theme.WindowBorderTop    = preset.WindowBorderTop or Theme.WindowBorderTop
+            Theme.WindowBorderBottom = preset.WindowBorderBottom or Theme.WindowBorderBottom
             Window.AccentPreset = appliedName
         elseif typeof(colorOrPreset) == "Color3" then
             local acc, deep, bright = deriveAccentTriplet(colorOrPreset)
-            Theme.Accent       = acc
-            Theme.AccentDeep   = deep
-            Theme.AccentBright = bright
+            local h, s = Color3.toHSV(colorOrPreset)
+            local glassSat = math.clamp(s * 0.48, 0.08, 0.55)
+            Theme.Accent             = acc
+            Theme.AccentDeep         = deep
+            Theme.AccentBright       = bright
+            Theme.WindowTop          = Color3.fromHSV(h, glassSat, 0.19)
+            Theme.WindowMid          = Color3.fromHSV(h, glassSat, 0.15)
+            Theme.WindowBottom       = Color3.fromHSV(h, glassSat, 0.12)
+            Theme.SidebarBg          = Color3.fromHSV(h, glassSat, 0.09)
+            Theme.CardBg             = Color3.fromHSV(h, glassSat, 0.21)
+            Theme.WindowBorderTop    = Color3.fromHSV(h, math.clamp(s * 0.16, 0, 0.22), 0.98)
+            Theme.WindowBorderBottom = Color3.fromHSV(h, math.clamp(s * 0.35, 0, 0.45), 0.72)
             Window.AccentPreset = "Custom"
         else
             return false
@@ -1702,10 +1773,10 @@ function GlassUI:CreateWindow(options)
         Parent = RootWrapper,
     })
     local MainCorner = addCorner(MainFrame, 15)
-    -- Crisp luminous 1px top-lit Liquid Glass outer border (rgba 0.26 top -> 0.16 bottom)
-    addGlassRim(MainFrame, 0.72, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.15)
+    -- Crisp luminous 1px top-lit Liquid Glass outer border (dynamically tinted by active theme)
+    local _, MainRimGrad = addGlassRim(MainFrame, 0.72, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.15)
 
-    -- Smoked midnight-blue slate gradient with lighter bottom translucency so blur shines evenly
+    -- Smoked Liquid Glass gradient (tints live when user changes Accent theme)
     local MainBgGradient = create("UIGradient", {
         Rotation = 90,
         Color = ColorSequence.new({
@@ -1720,6 +1791,19 @@ function GlassUI:CreateWindow(options)
         }),
         Parent = MainFrame,
     })
+
+    bindAccent(function(t)
+        if MainBgGradient and MainBgGradient.Parent then
+            MainBgGradient.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, t.WindowTop),
+                ColorSequenceKeypoint.new(0.5, t.WindowMid),
+                ColorSequenceKeypoint.new(1, t.WindowBottom),
+            })
+        end
+        if MainRimGrad and MainRimGrad.Parent then
+            MainRimGrad.Color = ColorSequence.new(t.WindowBorderTop, t.WindowBorderBottom)
+        end
+    end)
 
     -- Subtle frosted glass grain
     create("ImageLabel", {
@@ -1843,23 +1927,20 @@ function GlassUI:CreateWindow(options)
         Parent = BrandFrame,
     })
     local LogoCorner = addCorner(LogoBox, 9)
-    local LogoStroke = addStroke(LogoBox, Theme.Accent, 0.45, 1)
+    -- Neutral frosted border so the neon blue S emblem stays harmonious with every theme (Crimson, Emerald, etc.)
+    addStroke(LogoBox, Color3.fromRGB(255, 255, 255), 0.82, 1)
 
-    local LogoGlow = create("ImageLabel", {
+    create("ImageLabel", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(44, 44),
         BackgroundTransparency = 1,
         Image = ASSETS.RadialGlow,
-        ImageColor3 = Theme.Accent,
-        ImageTransparency = 0.58,
+        ImageColor3 = Color3.fromRGB(59, 130, 246),
+        ImageTransparency = 0.62,
         ZIndex = 6,
         Parent = LogoBox,
     })
-    bindAccent(function(t)
-        if LogoStroke and LogoStroke.Parent then LogoStroke.Color = t.Accent end
-        if LogoGlow and LogoGlow.Parent then LogoGlow.ImageColor3 = t.Accent end
-    end)
 
     local defaultLogoAsset = "rbxthumb://type=Asset&id=92819816460079&w=150&h=150"
     local resolvedLogoImg = (options.LogoImage == false) and nil or (options.LogoImage or defaultLogoAsset)
@@ -2761,6 +2842,9 @@ function GlassUI:CreateWindow(options)
         for flag, ctrl in pairs(Window.Controls) do
             if ctrl.Serialize then data[flag] = ctrl:Serialize() end
         end
+        if Window._exportHudState then
+            data._HudState = Window._exportHudState()
+        end
         return data
     end
 
@@ -2778,6 +2862,9 @@ function GlassUI:CreateWindow(options)
                     pcall(function() ctrl:Deserialize(val) end)
                 end
             end
+        end
+        if type(data._HudState) == "table" and Window._importHudState then
+            Window._importHudState(data._HudState)
         end
     end
 
@@ -3744,12 +3831,15 @@ function GlassUI:CreateWindow(options)
     local Sidebar = create("Frame", {
         Name = "Sidebar",
         Size = UDim2.new(0, SidebarWidth, 1, 0),
-        BackgroundColor3 = Color3.fromRGB(9, 14, 24),
-        BackgroundTransparency = 0.68,
+        BackgroundColor3 = Theme.SidebarBg,
+        BackgroundTransparency = 0.66,
         BorderSizePixel = 0,
         ZIndex = 4,
         Parent = BodyContainer,
     })
+    bindAccent(function(t)
+        if Sidebar and Sidebar.Parent then Sidebar.BackgroundColor3 = t.SidebarBg end
+    end)
 
     create("Frame", {
         Name = "SidebarDivider",
@@ -4185,16 +4275,20 @@ function GlassUI:CreateWindow(options)
     Window.WatermarkEnabled = false
     Window.KeybindListEnabled = false
 
-    local function attachClampedHudDrag(dragSurface, targetFrame)
+    local function attachClampedHudDrag(dragSurface, targetFrame, canDragFn, onDragEndFn)
         local dragging = false
         local dragStart, startPos
         connect(dragSurface.InputBegan, function(input)
+            if canDragFn and not canDragFn() then return end
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
                 dragStart = input.Position
                 startPos = targetFrame.Position
                 input.Changed:Connect(function()
                     if input.UserInputState == Enum.UserInputState.End then
+                        if dragging and onDragEndFn then
+                            onDragEndFn(targetFrame.Position)
+                        end
                         dragging = false
                     end
                 end)
@@ -4244,14 +4338,18 @@ function GlassUI:CreateWindow(options)
             Position = WatermarkOpts.Position or UDim2.new(0.5, 0, 0, 14),
             Size = UDim2.fromOffset(0, 34),
             AutomaticSize = Enum.AutomaticSize.X,
-            BackgroundColor3 = Color3.fromRGB(14, 21, 35),
-            BackgroundTransparency = 0.16,
+            BackgroundColor3 = Theme.CardBg,
+            BackgroundTransparency = 0.20,
             Visible = false,
             ZIndex = 140,
             Parent = ScreenGui,
         })
         addCorner(WatermarkPill, 10)
-        addGlassRim(WatermarkPill, 0.64, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.1)
+        local _, wmRimGrad = addGlassRim(WatermarkPill, 0.64, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.1)
+        bindAccent(function(t)
+            if WatermarkPill and WatermarkPill.Parent then WatermarkPill.BackgroundColor3 = t.CardBg end
+            if wmRimGrad and wmRimGrad.Parent then wmRimGrad.Color = ColorSequence.new(t.WindowBorderTop, t.WindowBorderBottom) end
+        end)
         addPadding(WatermarkPill, 0, 12, 0, 8)
         WatermarkScale = create("UIScale", { Scale = 0.94, Parent = WatermarkPill })
 
@@ -4263,7 +4361,7 @@ function GlassUI:CreateWindow(options)
             Parent = WatermarkPill,
         })
 
-        -- Mini Logo S Badge
+        -- Mini Logo S Badge (neutral frosted rim so S emblem matches every theme)
         local wmLogo = create("Frame", {
             LayoutOrder = 1,
             Size = UDim2.fromOffset(21, 21),
@@ -4274,7 +4372,7 @@ function GlassUI:CreateWindow(options)
             Parent = WatermarkPill,
         })
         addCorner(wmLogo, 6)
-        addStroke(wmLogo, Theme.Accent, 0.45, 1)
+        addStroke(wmLogo, Color3.fromRGB(255, 255, 255), 0.82, 1)
         if resolvedLogoImg and #tostring(resolvedLogoImg) > 0 then
             create("ImageLabel", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4453,17 +4551,28 @@ function GlassUI:CreateWindow(options)
         Window:_refreshWatermark()
     end
 
-    -- 2. Floating Live Keybinds / Active Features Mini-Card
+    -- 2. Floating Compact Active Features / Keybinds HUD (Aligned, Click-to-Toggle, Auto-Hide, Lockable)
     local KeybindCard = nil
     local KeybindCardScale = nil
     local KeybindListBody = nil
     local KeybindCountLbl = nil
     local KeybindTitleLbl = nil
+    local KeybindLockIco = nil
     local KeybindOpts = {
-        Title = "ACTIVE KEYBINDS",
+        Title = nil, -- Defaults to "ACTIVE FEATURES" (or "ACTIVE KEYBINDS" when OnlyKeybinds = true)
         OnlyKeybinds = false,
-        HideWhenEmpty = false,
+        HideWhenEmpty = true,
+        Locked = false,
     }
+
+    local function shortenFeatureName(rawName, customShort)
+        if type(customShort) == "string" and #customShort > 0 then
+            return customShort
+        end
+        local trimmed = tostring(rawName or "Feature"):gsub("%s*%b()%s*$", "")
+        trimmed = trimmed:gsub("^%s+", ""):gsub("%s+$", "")
+        return #trimmed > 0 and trimmed or tostring(rawName or "Feature")
+    end
 
     local function ensureKeybindListUI()
         if KeybindCard and KeybindCard.Parent then return end
@@ -4471,25 +4580,25 @@ function GlassUI:CreateWindow(options)
         KeybindCard = create("Frame", {
             Name = "GlassKeybindList",
             AnchorPoint = Vector2.new(1, 0),
-            Position = KeybindOpts.Position or UDim2.new(1, -18, 0, 126),
-            Size = UDim2.fromOffset(224, 0),
+            Position = KeybindOpts.Position or UDim2.new(1, -18, 0, 124),
+            Size = UDim2.fromOffset(212, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = Color3.fromRGB(14, 21, 35),
-            BackgroundTransparency = 0.16,
+            BackgroundColor3 = Theme.CardBg,
+            BackgroundTransparency = 0.20,
             ClipsDescendants = true,
             Visible = false,
             ZIndex = 140,
             Parent = ScreenGui,
         })
-        addCorner(KeybindCard, 12)
-        addGlassRim(KeybindCard, 0.64, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.1)
+        addCorner(KeybindCard, 11)
+        local _, kbRimGrad = addGlassRim(KeybindCard, 0.64, 0.85, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
         KeybindCardScale = create("UIScale", { Scale = 0.94, Parent = KeybindCard })
 
         local specLine = create("Frame", {
             Size = UDim2.new(1, -20, 0, 1),
             Position = UDim2.fromOffset(10, 0),
             BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-            BackgroundTransparency = 0.76,
+            BackgroundTransparency = 0.78,
             BorderSizePixel = 0,
             ZIndex = 143,
             Parent = KeybindCard,
@@ -4504,11 +4613,10 @@ function GlassUI:CreateWindow(options)
             Parent = specLine,
         })
 
-        -- Draggable Header
+        -- Transparent Header (eliminates protruding square corners behind the 11px UICorner!)
         local kbHead = create("Frame", {
-            Size = UDim2.new(1, 0, 0, 30),
-            BackgroundColor3 = Color3.fromRGB(10, 15, 26),
-            BackgroundTransparency = 0.55,
+            Size = UDim2.new(1, 0, 0, 29),
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ZIndex = 141,
             Parent = KeybindCard,
@@ -4520,11 +4628,11 @@ function GlassUI:CreateWindow(options)
 
         KeybindTitleLbl = create("TextLabel", {
             AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 27, 0.5, 0),
-            Size = UDim2.new(1, -60, 0, 16),
+            Position = UDim2.new(0, 26, 0.5, 0),
+            Size = UDim2.new(1, -76, 0, 16),
             BackgroundTransparency = 1,
             FontFace = Theme.FontSemiBold,
-            Text = tostring(KeybindOpts.Title or "ACTIVE KEYBINDS"):upper(),
+            Text = tostring(KeybindOpts.Title or (KeybindOpts.OnlyKeybinds and "ACTIVE KEYBINDS" or "ACTIVE FEATURES")):upper(),
             TextColor3 = Theme.TextSection,
             TextSize = 10,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -4532,17 +4640,44 @@ function GlassUI:CreateWindow(options)
             Parent = kbHead,
         })
 
+        -- Discreet Lock/Unlock Position Button
+        local lockBtn = create("TextButton", {
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -34, 0.5, 0),
+            Size = UDim2.fromOffset(18, 18),
+            BackgroundColor3 = Theme.SurfaceBg,
+            BackgroundTransparency = 1,
+            AutoButtonColor = false,
+            Text = "",
+            ZIndex = 142,
+            Parent = kbHead,
+        })
+        addCorner(lockBtn, 5)
+        local lIco, setLockColor = createIcon(KeybindOpts.Locked and "lock" or "unlock", 10, KeybindOpts.Locked and Theme.AccentBright or Theme.TextMuted, lockBtn, 143)
+        lIco.AnchorPoint = Vector2.new(0.5, 0.5)
+        lIco.Position = UDim2.fromScale(0.5, 0.5)
+        KeybindLockIco = lIco
+        attachTooltip(lockBtn, "Lock / unlock HUD position")
+        connect(lockBtn.MouseEnter, function() tween(lockBtn, 0.10, { BackgroundTransparency = 0.88 }) end)
+        connect(lockBtn.MouseLeave, function() tween(lockBtn, 0.10, { BackgroundTransparency = 1 }) end)
+        connect(lockBtn.MouseButton1Click, function()
+            playUiSound("click")
+            Window:SetKeybindListLocked(not KeybindOpts.Locked)
+            setLockColor(KeybindOpts.Locked and Theme.AccentBright or Theme.TextMuted, true)
+        end)
+
+        -- Slim Count Pill (18px tall)
         local cntBadge = create("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -8, 0.5, 0),
-            Size = UDim2.fromOffset(22, 16),
+            Position = UDim2.new(1, -9, 0.5, 0),
+            Size = UDim2.fromOffset(20, 17),
             BackgroundColor3 = Theme.Accent,
-            BackgroundTransparency = 0.80,
+            BackgroundTransparency = 0.82,
             ZIndex = 142,
             Parent = kbHead,
         })
         addCorner(cntBadge, 99)
-        local cntStroke = addStroke(cntBadge, Theme.AccentBright, 0.50, 1)
+        local cntStroke = addStroke(cntBadge, Theme.AccentBright, 0.52, 1)
         KeybindCountLbl = create("TextLabel", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
@@ -4555,6 +4690,8 @@ function GlassUI:CreateWindow(options)
         })
 
         bindAccent(function(t)
+            if KeybindCard and KeybindCard.Parent then KeybindCard.BackgroundColor3 = t.CardBg end
+            if kbRimGrad and kbRimGrad.Parent then kbRimGrad.Color = ColorSequence.new(t.WindowBorderTop, t.WindowBorderBottom) end
             setKbIcoColor(t.AccentBright, false)
             if cntBadge and cntBadge.Parent then cntBadge.BackgroundColor3 = t.Accent end
             if cntStroke and cntStroke.Parent then cntStroke.Color = t.AccentBright end
@@ -4562,7 +4699,7 @@ function GlassUI:CreateWindow(options)
         end)
 
         create("Frame", {
-            Position = UDim2.fromOffset(0, 30),
+            Position = UDim2.fromOffset(0, 29),
             Size = UDim2.new(1, 0, 0, 1),
             BackgroundColor3 = Theme.Border,
             BackgroundTransparency = 0.88,
@@ -4572,26 +4709,30 @@ function GlassUI:CreateWindow(options)
         })
 
         KeybindListBody = create("Frame", {
-            Position = UDim2.fromOffset(0, 31),
+            Position = UDim2.fromOffset(0, 30),
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
             ZIndex = 141,
             Parent = KeybindCard,
         })
-        addPadding(KeybindListBody, 7, 10, 9, 10)
+        addPadding(KeybindListBody, 6, 8, 8, 8)
         create("UIListLayout", {
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 5),
+            Padding = UDim.new(0, 3),
             Parent = KeybindListBody,
         })
 
-        attachClampedHudDrag(kbHead, KeybindCard)
-        attachClampedHudDrag(KeybindCard, KeybindCard)
+        local canDragKb = function() return not KeybindOpts.Locked end
+        attachClampedHudDrag(kbHead, KeybindCard, canDragKb)
     end
 
     function Window:_refreshKeybindList()
         if not Window.KeybindListEnabled or not KeybindCard or not KeybindCard.Parent then return end
+        if Window.AfkEnabled then
+            KeybindCard.Visible = false
+            return
+        end
 
         local activeItems = {}
         for _, tog in ipairs(Window.Toggles) do
@@ -4599,8 +4740,11 @@ function GlassUI:CreateWindow(options)
                 local kc = tog.GetKey and tog.GetKey() or nil
                 if (not KeybindOpts.OnlyKeybinds) or (kc ~= nil) then
                     table.insert(activeItems, {
-                        Name = tog.Name or tog.Flag or "Feature",
+                        Toggle = tog,
+                        FullName = tog.Name or tog.Flag or "Feature",
+                        ShortName = shortenFeatureName(tog.Name or tog.Flag or "Feature", tog.ShortName),
                         KeyLabel = kc and keyCodeToLabel(kc) or nil,
+                        Protected = tog.IgnoreStopAll == true,
                     })
                 end
             end
@@ -4610,16 +4754,28 @@ function GlassUI:CreateWindow(options)
             local ha = a.KeyLabel ~= nil
             local hb = b.KeyLabel ~= nil
             if ha ~= hb then return ha end
-            return a.Name:lower() < b.Name:lower()
+            return a.ShortName:lower() < b.ShortName:lower()
         end)
 
         KeybindCountLbl.Text = tostring(#activeItems)
 
         if KeybindOpts.HideWhenEmpty and #activeItems == 0 then
-            KeybindCard.Visible = false
+            if KeybindCard.Visible then
+                tween(KeybindCardScale, 0.14, { Scale = 0.94 }, Enum.EasingStyle.Quad)
+                task.delay(0.15, function()
+                    if KeybindCard and KeybindCard.Parent and tonumber(KeybindCountLbl.Text) == 0 and KeybindOpts.HideWhenEmpty then
+                        KeybindCard.Visible = false
+                    end
+                end)
+            end
             return
         end
-        KeybindCard.Visible = true
+
+        if not KeybindCard.Visible then
+            KeybindCard.Visible = true
+            KeybindCardScale.Scale = 0.94
+            tween(KeybindCardScale, 0.18, { Scale = 1 }, Enum.EasingStyle.Quint)
+        end
 
         for _, ch in ipairs(KeybindListBody:GetChildren()) do
             if ch:IsA("GuiObject") then ch:Destroy() end
@@ -4642,61 +4798,87 @@ function GlassUI:CreateWindow(options)
         end
 
         for idx, item in ipairs(activeItems) do
-            local r = create("Frame", {
+            -- Clickable row: 1 click turns OFF the feature immediately without reopening SynoraHub
+            local r = create("TextButton", {
                 LayoutOrder = idx,
-                Size = UDim2.new(1, 0, 0, 20),
+                Size = UDim2.new(1, 0, 0, 23),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                 BackgroundTransparency = 1,
+                AutoButtonColor = false,
+                Text = "",
                 ZIndex = 142,
                 Parent = KeybindListBody,
             })
+            addCorner(r, 6)
 
-            local leftOffset = 0
+            connect(r.MouseEnter, function() tween(r, 0.10, { BackgroundTransparency = 0.94 }) end)
+            connect(r.MouseLeave, function() tween(r, 0.10, { BackgroundTransparency = 1 }) end)
+            connect(r.MouseButton1Click, function()
+                playUiSound("toggle")
+                item.Toggle:Set(false)
+                Window:Notify({ Text = item.ShortName .. " off", Type = "warning", Duration = 1.8 })
+            end)
+
+            if item.FullName ~= item.ShortName or item.Protected then
+                local tip = item.FullName .. (item.Protected and " · Protected from Stop all" or "") .. " (Click to disable)"
+                attachTooltip(r, tip)
+            else
+                attachTooltip(r, "Click to disable " .. item.ShortName)
+            end
+
+            -- Left: Uniform 6x6 emerald status dot -> all feature names align on the exact same vertical column!
+            local dot = create("Frame", {
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 5, 0.5, 0),
+                Size = UDim2.fromOffset(6, 6),
+                BackgroundColor3 = Theme.Success,
+                BorderSizePixel = 0,
+                ZIndex = 143,
+                Parent = r,
+            })
+            create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = dot })
+            addCorner(dot, 99)
+
+            local rightPad = 6
+            -- Right: Compact frosted keycap badge (19x19 style) OR discreet shield icon for protected toggles (zero redundant ON text)
             if item.KeyLabel then
                 local kW = math.max(19, #item.KeyLabel * 6 + 9)
                 local cap = create("Frame", {
-                    AnchorPoint = Vector2.new(0, 0.5),
-                    Position = UDim2.new(0, 0, 0.5, 0),
-                    Size = UDim2.fromOffset(kW, 18),
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -4, 0.5, 0),
+                    Size = UDim2.fromOffset(kW, 19),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-                    BackgroundTransparency = 0.89,
+                    BackgroundTransparency = 0.90,
                     ZIndex = 142,
                     Parent = r,
                 })
                 addCorner(cap, 5)
-                addStroke(cap, Theme.Border, 0.74, 1)
+                addStroke(cap, Theme.Border, 0.78, 1)
                 create("TextLabel", {
                     Size = UDim2.fromScale(1, 1),
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontSemiBold,
+                    FontFace = Theme.FontMedium,
                     Text = item.KeyLabel,
-                    TextColor3 = Color3.fromRGB(203, 213, 225),
+                    TextColor3 = Color3.fromRGB(185, 193, 204),
                     TextSize = 10,
                     ZIndex = 143,
                     Parent = cap,
                 })
-                leftOffset = kW + 7
-            else
-                local dot = create("Frame", {
-                    AnchorPoint = Vector2.new(0, 0.5),
-                    Position = UDim2.new(0, 4, 0.5, 0),
-                    Size = UDim2.fromOffset(6, 6),
-                    BackgroundColor3 = Theme.AccentBright,
-                    BorderSizePixel = 0,
-                    ZIndex = 143,
-                    Parent = r,
-                })
-                create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = dot })
-                addCorner(dot, 99)
-                leftOffset = 17
+                rightPad = kW + 10
+            elseif item.Protected then
+                local shIco = createIcon("shield", 11, Theme.TextMuted, r, 143)
+                shIco.AnchorPoint = Vector2.new(1, 0.5)
+                shIco.Position = UDim2.new(1, -6, 0.5, 0)
+                rightPad = 22
             end
 
             create("TextLabel", {
                 AnchorPoint = Vector2.new(0, 0.5),
-                Position = UDim2.new(0, leftOffset, 0.5, 0),
-                Size = UDim2.new(1, -(leftOffset + 28), 1, 0),
+                Position = UDim2.new(0, 17, 0.5, 0),
+                Size = UDim2.new(1, -(17 + rightPad), 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontSemiBold,
-                Text = item.Name,
+                Text = item.ShortName,
                 TextColor3 = Theme.TextPrimary,
                 TextSize = 12,
                 TextXAlignment = Enum.TextXAlignment.Left,
@@ -4704,21 +4886,28 @@ function GlassUI:CreateWindow(options)
                 ZIndex = 142,
                 Parent = r,
             })
-
-            create("TextLabel", {
-                AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, 0, 0.5, 0),
-                Size = UDim2.fromOffset(24, 16),
-                BackgroundTransparency = 1,
-                FontFace = Theme.FontBold,
-                Text = "ON",
-                TextColor3 = Theme.AccentBright,
-                TextSize = 10,
-                TextXAlignment = Enum.TextXAlignment.Right,
-                ZIndex = 142,
-                Parent = r,
-            })
         end
+    end
+
+    function Window:SetKeybindListMode(mode)
+        local onlyKb = (tostring(mode or ""):lower():find("keybind") ~= nil)
+        KeybindOpts.OnlyKeybinds = onlyKb
+        if KeybindTitleLbl and not KeybindOpts.Title then
+            KeybindTitleLbl.Text = onlyKb and "ACTIVE KEYBINDS" or "ACTIVE FEATURES"
+        end
+        Window:_refreshKeybindList()
+    end
+
+    function Window:SetKeybindListLocked(locked)
+        KeybindOpts.Locked = locked == true
+        if KeybindLockIco and KeybindLockIco.Parent then
+            KeybindLockIco.Image = resolveIconAsset(KeybindOpts.Locked and "lock" or "unlock")
+        end
+        Window:Notify({
+            Text = KeybindOpts.Locked and "HUD position locked" or "HUD position unlocked",
+            Type = "info",
+            Duration = 1.6,
+        })
     end
 
     function Window:SetKeybindList(enabled, kbOpts)
@@ -4732,15 +4921,12 @@ function GlassUI:CreateWindow(options)
         if enabled then
             ensureKeybindListUI()
             if KeybindTitleLbl then
-                KeybindTitleLbl.Text = tostring(KeybindOpts.Title or "ACTIVE KEYBINDS"):upper()
+                KeybindTitleLbl.Text = tostring(KeybindOpts.Title or (KeybindOpts.OnlyKeybinds and "ACTIVE KEYBINDS" or "ACTIVE FEATURES")):upper()
             end
             if KeybindOpts.Position then
                 KeybindCard.Position = KeybindOpts.Position
                 KeybindOpts.Position = nil
             end
-            KeybindCard.Visible = true
-            KeybindCardScale.Scale = 0.94
-            tween(KeybindCardScale, 0.20, { Scale = 1 }, Enum.EasingStyle.Quint)
             Window:_refreshKeybindList()
         elseif KeybindCard and KeybindCard.Parent then
             tween(KeybindCardScale, 0.14, { Scale = 0.92 }, Enum.EasingStyle.Quad)
@@ -4750,6 +4936,51 @@ function GlassUI:CreateWindow(options)
                 end
             end)
         end
+    end
+
+    function Window:_exportHudState()
+        local out = {
+            KeybindLocked = KeybindOpts.Locked,
+            KeybindOnly = KeybindOpts.OnlyKeybinds,
+        }
+        if KeybindCard and KeybindCard.Parent then
+            out.KeybindPos = {
+                XS = KeybindCard.Position.X.Scale, XO = KeybindCard.Position.X.Offset,
+                YS = KeybindCard.Position.Y.Scale, YO = KeybindCard.Position.Y.Offset,
+            }
+        end
+        if WatermarkPill and WatermarkPill.Parent then
+            out.WatermarkPos = {
+                XS = WatermarkPill.Position.X.Scale, XO = WatermarkPill.Position.X.Offset,
+                YS = WatermarkPill.Position.Y.Scale, YO = WatermarkPill.Position.Y.Offset,
+            }
+        end
+        return out
+    end
+
+    function Window:_importHudState(st)
+        if type(st) ~= "table" then return end
+        if st.KeybindLocked ~= nil then
+            KeybindOpts.Locked = st.KeybindLocked == true
+            if KeybindLockIco and KeybindLockIco.Parent then
+                KeybindLockIco.Image = resolveIconAsset(KeybindOpts.Locked and "lock" or "unlock")
+            end
+        end
+        if st.KeybindOnly ~= nil then
+            KeybindOpts.OnlyKeybinds = st.KeybindOnly == true
+            if KeybindTitleLbl and not KeybindOpts.Title then
+                KeybindTitleLbl.Text = KeybindOpts.OnlyKeybinds and "ACTIVE KEYBINDS" or "ACTIVE FEATURES"
+            end
+        end
+        if type(st.KeybindPos) == "table" and st.KeybindPos.XO ~= nil then
+            local pos = UDim2.new(st.KeybindPos.XS or 0, st.KeybindPos.XO or 0, st.KeybindPos.YS or 0, st.KeybindPos.YO or 0)
+            if KeybindCard and KeybindCard.Parent then KeybindCard.Position = pos else KeybindOpts.Position = pos end
+        end
+        if type(st.WatermarkPos) == "table" and st.WatermarkPos.XO ~= nil then
+            local pos = UDim2.new(st.WatermarkPos.XS or 0, st.WatermarkPos.XO or 0, st.WatermarkPos.YS or 0, st.WatermarkPos.YO or 0)
+            if WatermarkPill and WatermarkPill.Parent then WatermarkPill.Position = pos else WatermarkOpts.Position = pos end
+        end
+        Window:_refreshHudOverlays()
     end
 
     function Window:_refreshHudOverlays()
@@ -4942,14 +5173,32 @@ function GlassUI:CreateWindow(options)
     end
 
     ----------------------------------------------------------------------------
-    -- Native AFK / Eco Mode Overlay (Hub:SetAfkScreen(enabled, statsFn))
+    -- Native AFK / Eco Mode Overlay (True OLED Black, FPS Cap 15, Live NET Tile, [Esc] Resume)
     ----------------------------------------------------------------------------
     local AfkOverlay = nil
     local AfkLoopToken = 0
+    local AfkEscConn = nil
+    local AfkSnowConn = nil
+    local AfkSavedVisibility = nil
+    local AfkOriginalFpsCap = nil
 
-    function Window:SetAfkScreen(enabled, statsFn)
+    local function applyFpsCap(cap)
+        if type(setfpscap) == "function" then
+            pcall(setfpscap, cap)
+        end
+    end
+
+    local function restoreFpsCap()
+        if AfkOriginalFpsCap ~= nil then
+            applyFpsCap(AfkOriginalFpsCap)
+            AfkOriginalFpsCap = nil
+        end
+    end
+
+    function Window:SetAfkScreen(enabled, statsFn, afkOpts)
         if Window.Destroyed then return end
         enabled = enabled == true
+        afkOpts = type(afkOpts) == "table" and afkOpts or {}
         Window.AfkEnabled = enabled
         AfkLoopToken = AfkLoopToken + 1
         local myToken = AfkLoopToken
@@ -4959,64 +5208,148 @@ function GlassUI:CreateWindow(options)
         end)
 
         if not enabled then
+            restoreFpsCap()
+            if AfkEscConn then pcall(function() AfkEscConn:Disconnect() end); AfkEscConn = nil end
+            if AfkSnowConn then pcall(function() AfkSnowConn:Disconnect() end); AfkSnowConn = nil end
+
+            -- Restore main window & floating HUD visibility cleanly
+            if AfkSavedVisibility then
+                if RootWrapper then RootWrapper.Visible = AfkSavedVisibility.Root end
+                if WatermarkPill then WatermarkPill.Visible = AfkSavedVisibility.Watermark end
+                if KeybindCard then KeybindCard.Visible = AfkSavedVisibility.Keybind end
+                if MiniIconWrap then MiniIconWrap.Visible = AfkSavedVisibility.MiniIcon end
+                if FloatingBtnWrap then FloatingBtnWrap.Visible = AfkSavedVisibility.Floating end
+                AfkSavedVisibility = nil
+            end
+            BlurCtrl:SetActive(Window.Visible and not Window.Minimized)
+            Window:_refreshHudOverlays()
+
             if AfkOverlay and AfkOverlay.Parent then
                 local ov = AfkOverlay
                 AfkOverlay = nil
-                tween(ov, 0.20, { BackgroundTransparency = 1 })
-                task.delay(0.22, function()
+                tween(ov, 0.18, { BackgroundTransparency = 1 })
+                task.delay(0.20, function()
                     if ov and ov.Parent then ov:Destroy() end
                 end)
             end
             return
         end
 
-        if AfkOverlay and AfkOverlay.Parent then AfkOverlay:Destroy() end
+        -- Save & throttle FPS cap for real GPU / battery savings
+        if AfkOriginalFpsCap == nil then
+            if type(getfpscap) == "function" then
+                local ok, cur = pcall(getfpscap)
+                AfkOriginalFpsCap = (ok and type(cur) == "number" and cur >= 0) and cur or 60
+            else
+                AfkOriginalFpsCap = 0 -- 0 = uncapped default on most executors
+            end
+        end
+        applyFpsCap(afkOpts.FpsCap or 15)
 
+        -- Temporarily hide Hub + floating HUD overlays so zero ghost elements appear behind OLED black
+        AfkSavedVisibility = {
+            Root      = RootWrapper and RootWrapper.Visible or false,
+            Watermark = WatermarkPill and WatermarkPill.Visible or false,
+            Keybind   = KeybindCard and KeybindCard.Visible or false,
+            MiniIcon  = MiniIconWrap and MiniIconWrap.Visible or false,
+            Floating  = FloatingBtnWrap and FloatingBtnWrap.Visible or false,
+        }
+        closeActiveDropdown()
+        BlurCtrl:SetActive(false)
+        if RootWrapper then RootWrapper.Visible = false end
+        if WatermarkPill then WatermarkPill.Visible = false end
+        if KeybindCard then KeybindCard.Visible = false end
+        if MiniIconWrap then MiniIconWrap.Visible = false end
+        if FloatingBtnWrap then FloatingBtnWrap.Visible = false end
+
+        if AfkOverlay and AfkOverlay.Parent then AfkOverlay:Destroy() end
+        if AfkEscConn then pcall(function() AfkEscConn:Disconnect() end); AfkEscConn = nil end
+        if AfkSnowConn then pcall(function() AfkSnowConn:Disconnect() end); AfkSnowConn = nil end
+
+        -- True deep OLED black full-screen backdrop (#06080E, BackgroundTransparency = 0)
         AfkOverlay = create("Frame", {
             Name = "AfkEcoScreen",
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.fromRGB(9, 13, 22),
+            BackgroundColor3 = Color3.fromRGB(6, 8, 14),
             BackgroundTransparency = 1,
+            Active = true,
+            ClipsDescendants = true,
             ZIndex = 300,
             Parent = ScreenGui,
         })
-        tween(AfkOverlay, 0.24, { BackgroundTransparency = 0.02 })
+        tween(AfkOverlay, 0.24, { BackgroundTransparency = 0 })
 
+        -- Ultra-subtle slow ambient snow particles (minimal GPU cost)
+        local snowLayer = create("Frame", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ZIndex = 300,
+            Parent = AfkOverlay,
+        })
+        local flakes = {}
+        local vpSz = ScreenGui.AbsoluteSize
+        local sw, sh = math.max(vpSz.X, 1280), math.max(vpSz.Y, 720)
+        for i = 1, 16 do
+            local sz = math.random(2, 4)
+            local px, py = math.random() * sw, math.random() * sh
+            local dot = create("Frame", {
+                Size = UDim2.fromOffset(sz, sz),
+                Position = UDim2.fromOffset(px, py),
+                BackgroundColor3 = Color3.fromRGB(224, 242, 254),
+                BackgroundTransparency = 0.65 + math.random() * 0.25,
+                BorderSizePixel = 0,
+                ZIndex = 300,
+                Parent = snowLayer,
+            })
+            addCorner(dot, 99)
+            table.insert(flakes, { F = dot, X = px, Y = py, Spd = 6 + math.random() * 10, Ph = math.random() * 6.28, Age = 0 })
+        end
+        AfkSnowConn = RunService.RenderStepped:Connect(function(dt)
+            if not AfkOverlay or not AfkOverlay.Parent then return end
+            for _, f in ipairs(flakes) do
+                f.Age = f.Age + dt
+                f.Y = f.Y + f.Spd * dt
+                if f.Y > sh + 8 then f.Y = -8; f.X = math.random() * sw end
+                f.F.Position = UDim2.fromOffset(f.X + math.sin(f.Age * 0.5 + f.Ph) * 10, f.Y)
+            end
+        end)
+
+        -- Softly contrasted central card with ultra-thin neutral border (0.88 transparency)
         local centerCard = create("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(440, 0),
+            Size = UDim2.fromOffset(448, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = Color3.fromRGB(16, 24, 40),
+            BackgroundColor3 = Color3.fromRGB(12, 16, 26),
             BackgroundTransparency = 0.14,
             ZIndex = 301,
             Parent = AfkOverlay,
         })
         addCorner(centerCard, 18)
-        addGlassRim(centerCard, 0.68, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1.2)
-        addPadding(centerCard, 26, 28, 26, 28)
+        addStroke(centerCard, Color3.fromRGB(255, 255, 255), 0.88, 1)
+        addPadding(centerCard, 26, 28, 22, 28)
 
         create("UIListLayout", {
             HorizontalAlignment = Enum.HorizontalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 12),
+            Padding = UDim.new(0, 11),
             Parent = centerCard,
         })
 
-        -- Logo + Title
+        -- Logo Box with neutral translucent white rim (no red/blue clash on Crimson or other themes)
         local afkLogo = create("Frame", {
             LayoutOrder = 1,
-            Size = UDim2.fromOffset(54, 54),
-            BackgroundColor3 = Color3.fromRGB(8, 12, 20),
+            Size = UDim2.fromOffset(52, 52),
+            BackgroundColor3 = Color3.fromRGB(8, 11, 18),
             ZIndex = 302,
             Parent = centerCard,
         })
         addCorner(afkLogo, 14)
-        addStroke(afkLogo, Theme.Accent, 0.45, 1)
+        addStroke(afkLogo, Color3.fromRGB(255, 255, 255), 0.86, 1)
         create("ImageLabel", {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(38, 38),
+            Size = UDim2.fromOffset(36, 36),
             BackgroundTransparency = 1,
             Image = resolveIconAsset(options.LogoImage or "rbxthumb://type=Asset&id=92819816460079&w=150&h=150"),
             ScaleType = Enum.ScaleType.Fit,
@@ -5024,26 +5357,53 @@ function GlassUI:CreateWindow(options)
             Parent = afkLogo,
         })
 
-        create("TextLabel", {
+        -- Title row with discreet pulsing accent dot
+        local titleRow = create("Frame", {
             LayoutOrder = 2,
-            Size = UDim2.new(1, 0, 0, 24),
+            Size = UDim2.fromOffset(0, 24),
+            AutomaticSize = Enum.AutomaticSize.X,
             BackgroundTransparency = 1,
-            FontFace = Theme.FontBold,
-            Text = titleText .. "  ·  AFK Eco Mode",
-            TextColor3 = Color3.fromRGB(255, 255, 255),
-            TextSize = 19,
             ZIndex = 302,
             Parent = centerCard,
         })
-
-        local timerLbl = create("TextLabel", {
-            LayoutOrder = 3,
-            Size = UDim2.new(1, 0, 0, 32),
+        create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 8),
+            Parent = titleRow,
+        })
+        local pulseDot = create("Frame", {
+            LayoutOrder = 1,
+            Size = UDim2.fromOffset(7, 7),
+            BackgroundColor3 = Theme.AccentBright,
+            BorderSizePixel = 0,
+            ZIndex = 303,
+            Parent = titleRow,
+        })
+        create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = pulseDot })
+        addCorner(pulseDot, 99)
+        create("TextLabel", {
+            LayoutOrder = 2,
+            Size = UDim2.fromOffset(0, 24),
+            AutomaticSize = Enum.AutomaticSize.X,
             BackgroundTransparency = 1,
             FontFace = Theme.FontBold,
+            Text = titleText .. "  ·  AFK Eco Mode",
+            TextColor3 = Color3.fromRGB(241, 245, 249),
+            TextSize = 18,
+            ZIndex = 302,
+            Parent = titleRow,
+        })
+
+        -- Pure white fixed-width RobotoMono session timer (never jitters!)
+        local timerLbl = create("TextLabel", {
+            LayoutOrder = 3,
+            Size = UDim2.new(1, 0, 0, 34),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontMonoBold,
             Text = "00:00:00",
-            TextColor3 = Theme.AccentBright,
-            TextSize = 28,
+            TextColor3 = Color3.fromRGB(248, 250, 252), -- #F8FAFC pure white
+            TextSize = 30,
             ZIndex = 302,
             Parent = centerCard,
         })
@@ -5053,19 +5413,18 @@ function GlassUI:CreateWindow(options)
             Size = UDim2.new(1, 0, 0, 16),
             BackgroundTransparency = 1,
             FontFace = Theme.FontMedium,
-            Text = "3D rendering paused to save GPU & battery",
+            Text = "3D rendering paused · FPS capped at " .. tostring(afkOpts.FpsCap or 15),
             TextColor3 = Theme.TextMuted,
-            TextSize = 12,
+            TextSize = 11,
             ZIndex = 302,
             Parent = centerCard,
         })
 
-        -- Live Stats Tiles Row
+        -- Live Stats Tiles Row (supports custom 3-tile array + automatic live NET health tile)
         local statsRow = create("Frame", {
             LayoutOrder = 5,
             Size = UDim2.new(1, 0, 0, 56),
             BackgroundTransparency = 1,
-            Visible = (type(statsFn) == "function"),
             ZIndex = 302,
             Parent = centerCard,
         })
@@ -5077,102 +5436,242 @@ function GlassUI:CreateWindow(options)
             Parent = statsRow,
         })
 
-        local function renderStats(tbl)
+        local function renderStats(tbl, liveInfo)
             for _, ch in ipairs(statsRow:GetChildren()) do
                 if ch:IsA("Frame") then ch:Destroy() end
             end
-            if type(tbl) ~= "table" then
-                statsRow.Visible = false
-                return
-            end
             local list = {}
-            if #tbl > 0 then
+            if type(tbl) == "table" and #tbl > 0 then
                 for _, item in ipairs(tbl) do
-                    table.insert(list, { Label = tostring(item.Label or item[1] or ""), Value = tostring(item.Value or item[2] or "") })
+                    table.insert(list, {
+                        Label = tostring(item.Label or item[1] or ""),
+                        Value = tostring(item.Value or item[2] or ""),
+                        DotColor = item.DotColor,
+                    })
                 end
-            else
+            elseif type(tbl) == "table" then
                 for k, v in pairs(tbl) do
                     table.insert(list, { Label = tostring(k), Value = tostring(v) })
                 end
             end
             if #list == 0 then
-                statsRow.Visible = false
-                return
+                table.insert(list, { Label = "Active", Value = tostring(countActiveToggles()) .. " features" })
+                table.insert(list, { Label = "Status", Value = countActiveToggles() > 0 and "Running" or "Idle" })
+                table.insert(list, { Label = "Net", Value = liveInfo.NetText })
             end
-            statsRow.Visible = true
+
             local count = math.min(#list, 4)
             local tileScale = 1 / count
             local tilePad = math.floor((count - 1) * 8 / count)
             for i = 1, count do
+                local item = list[i]
                 local tile = create("Frame", {
                     LayoutOrder = i,
                     Size = UDim2.new(tileScale, -tilePad, 1, 0),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-                    BackgroundTransparency = 0.94,
+                    BackgroundTransparency = 0.96,
                     ZIndex = 303,
                     Parent = statsRow,
                 })
                 addCorner(tile, 9)
-                addStroke(tile, Theme.Border, 0.84, 1)
+                addStroke(tile, Color3.fromRGB(255, 255, 255), 0.89, 1)
+
                 create("TextLabel", {
                     Position = UDim2.fromOffset(6, 7),
                     Size = UDim2.new(1, -12, 0, 14),
                     BackgroundTransparency = 1,
                     FontFace = Theme.FontSemiBold,
-                    Text = list[i].Label:upper(),
+                    Text = item.Label:upper(),
                     TextColor3 = Theme.TextMuted,
                     TextSize = 10,
                     TextTruncate = Enum.TextTruncate.AtEnd,
                     ZIndex = 304,
                     Parent = tile,
                 })
-                create("TextLabel", {
+
+                -- Auto status dot on Status tile (green when farming/active, amber when idle/paused)
+                local dotCol = item.DotColor
+                if not dotCol and item.Label:lower() == "status" then
+                    local lv = item.Value:lower()
+                    if lv:find("farm") or lv:find("act") or lv:find("run") or lv:find("on") then
+                        dotCol = Theme.Success
+                    else
+                        dotCol = Theme.Warning
+                    end
+                end
+
+                local valWrap = create("Frame", {
                     Position = UDim2.fromOffset(6, 24),
                     Size = UDim2.new(1, -12, 0, 22),
                     BackgroundTransparency = 1,
-                    FontFace = Theme.FontBold,
-                    Text = list[i].Value,
-                    TextColor3 = Theme.TextPrimary,
-                    TextSize = 15,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
                     ZIndex = 304,
                     Parent = tile,
+                })
+                create("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    Padding = UDim.new(0, 6),
+                    Parent = valWrap,
+                })
+                if dotCol then
+                    local sd = create("Frame", {
+                        LayoutOrder = 1,
+                        Size = UDim2.fromOffset(6, 6),
+                        BackgroundColor3 = dotCol,
+                        BorderSizePixel = 0,
+                        ZIndex = 305,
+                        Parent = valWrap,
+                    })
+                    create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = sd })
+                    addCorner(sd, 99)
+                end
+                create("TextLabel", {
+                    LayoutOrder = 2,
+                    Size = UDim2.fromOffset(0, 22),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontBold,
+                    Text = item.Value,
+                    TextColor3 = Theme.TextPrimary,
+                    TextSize = 13,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    ZIndex = 304,
+                    Parent = valWrap,
                 })
             end
         end
 
-        -- Return to Game Primary Button
+        -- Soft Frosted Dark Glass "Return to Game" Button (with ▶ icon, tints toward Theme.Accent on hover)
         local retBtn = create("TextButton", {
             LayoutOrder = 6,
             Size = UDim2.new(1, 0, 0, 38),
-            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-            BackgroundTransparency = 0.04,
+            BackgroundColor3 = Color3.fromRGB(24, 30, 44),
+            BackgroundTransparency = 0.28,
             AutoButtonColor = false,
             Text = "",
             ZIndex = 303,
             Parent = centerCard,
         })
         addCorner(retBtn, 10)
-        create("UIGradient", {
-            Color = ColorSequence.new(Theme.AccentDeep, Theme.Accent),
-            Parent = retBtn,
-        })
-        addStroke(retBtn, Theme.AccentBright, 0.40, 1)
-        create("TextLabel", {
+        local retStroke = addStroke(retBtn, Color3.fromRGB(255, 255, 255), 0.82, 1)
+
+        local retInner = create("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
-            FontFace = Theme.FontBold,
-            Text = "Return to Game",
-            TextColor3 = Color3.fromRGB(255, 255, 255),
-            TextSize = 14,
             ZIndex = 304,
             Parent = retBtn,
         })
+        create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 8),
+            Parent = retInner,
+        })
+        local playIco, setPlayIcoCol = createIcon("play", 13, Color3.fromRGB(226, 232, 240), retInner, 305)
+        playIco.LayoutOrder = 1
+        create("TextLabel", {
+            LayoutOrder = 2,
+            Size = UDim2.fromOffset(0, 20),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontSemiBold,
+            Text = "Return to Game",
+            TextColor3 = Color3.fromRGB(248, 250, 252),
+            TextSize = 13,
+            ZIndex = 305,
+            Parent = retInner,
+        })
+
+        connect(retBtn.MouseEnter, function()
+            tween(retBtn, 0.14, { BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.72 })
+            tween(retStroke, 0.14, { Color = Theme.AccentBright, Transparency = 0.42 })
+            setPlayIcoCol(Color3.fromRGB(255, 255, 255), true)
+        end)
+        connect(retBtn.MouseLeave, function()
+            tween(retBtn, 0.14, { BackgroundColor3 = Color3.fromRGB(24, 30, 44), BackgroundTransparency = 0.28 })
+            tween(retStroke, 0.14, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.82 })
+            setPlayIcoCol(Color3.fromRGB(226, 232, 240), true)
+        end)
         connect(retBtn.MouseButton1Click, function()
+            playUiSound("click")
             Window:SetAfkScreen(false)
         end)
 
+        -- Discreet Footer Row: "Press [Esc] or click to resume" + subtle "Stop all" link
+        local afkFoot = create("Frame", {
+            LayoutOrder = 7,
+            Size = UDim2.new(1, 0, 0, 18),
+            BackgroundTransparency = 1,
+            ZIndex = 303,
+            Parent = centerCard,
+        })
+        create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 10),
+            Parent = afkFoot,
+        })
+        create("TextLabel", {
+            LayoutOrder = 1,
+            Size = UDim2.fromOffset(0, 16),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontRegular,
+            Text = "Press [Esc] or click to resume",
+            TextColor3 = Color3.fromRGB(100, 116, 139),
+            TextSize = 11,
+            ZIndex = 303,
+            Parent = afkFoot,
+        })
+        create("TextLabel", {
+            LayoutOrder = 2,
+            Size = UDim2.fromOffset(4, 16),
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontRegular,
+            Text = "·",
+            TextColor3 = Color3.fromRGB(71, 85, 105),
+            TextSize = 11,
+            ZIndex = 303,
+            Parent = afkFoot,
+        })
+        local stopLink = create("TextButton", {
+            LayoutOrder = 3,
+            Size = UDim2.fromOffset(0, 16),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = Theme.FontSemiBold,
+            Text = "Stop all",
+            TextColor3 = Color3.fromRGB(148, 163, 184),
+            TextSize = 11,
+            ZIndex = 304,
+            Parent = afkFoot,
+        })
+        connect(stopLink.MouseEnter, function() tween(stopLink, 0.12, { TextColor3 = Theme.Danger }) end)
+        connect(stopLink.MouseLeave, function() tween(stopLink, 0.12, { TextColor3 = Color3.fromRGB(148, 163, 184) }) end)
+        connect(stopLink.MouseButton1Click, function()
+            playUiSound("click")
+            local stopped = 0
+            for _, tog in ipairs(Window.Toggles) do
+                if not tog.IgnoreStopAll and tog:Get() then
+                    tog:Set(false)
+                    stopped = stopped + 1
+                end
+            end
+            stopLink.Text = stopped > 0 and ("Stopped (" .. tostring(stopped) .. ")") or "None active"
+        end)
+
+        -- [Esc] shortcut exits AFK Eco Mode immediately
+        AfkEscConn = UserInputService.InputBegan:Connect(function(inp)
+            if inp.KeyCode == Enum.KeyCode.Escape and Window.AfkEnabled then
+                Window:SetAfkScreen(false)
+            end
+        end)
+
         local startClock = os.time()
+        local pulseFlip = false
         task.spawn(function()
             while not Window.Destroyed and Window.AfkEnabled and AfkLoopToken == myToken do
                 local elapsed = math.max(0, os.time() - startClock)
@@ -5182,11 +5681,24 @@ function GlassUI:CreateWindow(options)
                 if timerLbl and timerLbl.Parent then
                     timerLbl.Text = string.format("%02d:%02d:%02d", h, m, s)
                 end
+                if pulseDot and pulseDot.Parent then
+                    pulseFlip = not pulseFlip
+                    tween(pulseDot, 0.85, { BackgroundTransparency = pulseFlip and 0.55 or 0 })
+                end
+                local liveInfo = {
+                    Ping = Window._livePing or 0,
+                    FPS = Window._liveFps or 15,
+                    NetText = string.format("%d ms · %d FPS", Window._livePing or 0, Window._liveFps or 15),
+                }
+                local res = nil
                 if type(statsFn) == "function" then
-                    local ok, res = pcall(statsFn, elapsed)
-                    if ok and type(res) == "table" and statsRow and statsRow.Parent then
-                        renderStats(res)
-                    end
+                    local ok, out = pcall(statsFn, elapsed, liveInfo)
+                    if ok and type(out) == "table" then res = out end
+                elseif type(statsFn) == "table" then
+                    res = statsFn
+                end
+                if statsRow and statsRow.Parent then
+                    renderStats(res, liveInfo)
                 end
                 task.wait(1)
             end
@@ -5496,10 +6008,13 @@ function GlassUI:CreateWindow(options)
         end
         Window.Loops = {}
 
-        -- Always restore 3D rendering if AFK Eco mode was active
+        -- Always restore 3D rendering & FPS cap if AFK Eco mode was active
         if Window.AfkEnabled then
             Window.AfkEnabled = false
             pcall(function() RunService:Set3dRenderingEnabled(true) end)
+            restoreFpsCap()
+            if AfkEscConn then pcall(function() AfkEscConn:Disconnect() end); AfkEscConn = nil end
+            if AfkSnowConn then pcall(function() AfkSnowConn:Disconnect() end); AfkSnowConn = nil end
         end
 
         BlurCtrl:Destroy()
@@ -5812,8 +6327,14 @@ function GlassUI:CreateWindow(options)
                 Parent = targetCol,
             })
             addCorner(Card, 12)
-            -- Luminous top-lit Liquid Glass rim (brighter top -> soft bottom so cards float)
-            addGlassRim(Card, 0.68, 0.86, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+            -- Luminous top-lit Liquid Glass rim (brighter top -> soft bottom so cards float & follow theme tint)
+            local _, CardRimGrad = addGlassRim(Card, 0.68, 0.86, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+            bindAccent(function(t)
+                if Card and Card.Parent then Card.BackgroundColor3 = t.CardBg end
+                if CardRimGrad and CardRimGrad.Parent then
+                    CardRimGrad.Color = ColorSequence.new(t.WindowBorderTop, t.WindowBorderBottom)
+                end
+            end)
 
             -- 4% frosted white veil across the card to lift it above the dark window
             local CardVeil = create("Frame", {
@@ -5827,7 +6348,7 @@ function GlassUI:CreateWindow(options)
             })
             addCorner(CardVeil, 12)
 
-            -- Apple Liquid Glass top reflection sheen inside the card
+            -- Apple Liquid Glass top reflection sheen inside the card (rounded 12px so corners never protrude!)
             local CardSheen = create("Frame", {
                 Name = "CardSheen",
                 Size = UDim2.new(1, 0, 0, 44),
@@ -5837,6 +6358,7 @@ function GlassUI:CreateWindow(options)
                 ZIndex = 4,
                 Parent = Card,
             })
+            addCorner(CardSheen, 12)
             create("UIGradient", {
                 Rotation = 90,
                 Transparency = NumberSequence.new({
@@ -5875,7 +6397,7 @@ function GlassUI:CreateWindow(options)
                 ZIndex = 5,
                 Parent = Card,
             })
-            addPadding(CardContent, 12, 15, 12, 15)
+            addPadding(CardContent, 12, 13, 12, 13)
 
             create("UIListLayout", {
                 SortOrder = Enum.SortOrder.LayoutOrder,
@@ -5883,10 +6405,47 @@ function GlassUI:CreateWindow(options)
                 Parent = CardContent,
             })
 
+            local SectionHeaderRow = create("Frame", {
+                Name = "SectionHeader",
+                LayoutOrder = 0,
+                Size = UDim2.new(1, 0, 0, 18),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = CardContent,
+            })
+
+            local SectionTitleGroup = create("Frame", {
+                Size = UDim2.new(1, -86, 1, 0),
+                BackgroundTransparency = 1,
+                ZIndex = 5,
+                Parent = SectionHeaderRow,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 6),
+                Parent = SectionTitleGroup,
+            })
+
+            local SectionLiveDot = create("Frame", {
+                Name = "LiveDot",
+                LayoutOrder = 1,
+                Size = UDim2.fromOffset(6, 6),
+                BackgroundColor3 = Theme.Success,
+                BorderSizePixel = 0,
+                Visible = false,
+                ZIndex = 6,
+                Parent = SectionTitleGroup,
+            })
+            create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = SectionLiveDot })
+            addCorner(SectionLiveDot, 99)
+
             create("TextLabel", {
                 Name = "SectionTitle",
-                LayoutOrder = 0,
-                Size = UDim2.new(1, 0, 0, 16),
+                LayoutOrder = 2,
+                Size = UDim2.fromOffset(0, 16),
+                AutomaticSize = Enum.AutomaticSize.X,
                 BackgroundTransparency = 1,
                 FontFace = Theme.FontSemiBold,
                 Text = secTitle:upper(),
@@ -5894,7 +6453,25 @@ function GlassUI:CreateWindow(options)
                 TextSize = 11,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 ZIndex = 5,
-                Parent = CardContent,
+                Parent = SectionTitleGroup,
+            })
+
+            local SectionHeaderActions = create("Frame", {
+                Name = "HeaderActions",
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, 0, 0.5, 0),
+                Size = UDim2.fromOffset(84, 20),
+                BackgroundTransparency = 1,
+                ZIndex = 6,
+                Parent = SectionHeaderRow,
+            })
+            create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                HorizontalAlignment = Enum.HorizontalAlignment.Right,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 4),
+                Parent = SectionHeaderActions,
             })
 
             local Section = {
@@ -6097,6 +6674,7 @@ function GlassUI:CreateWindow(options)
                 local keyHandle = nil
                 local ToggleHandle = {
                     Name = name,
+                    ShortName = opts.ShortName,
                     Value = value,
                     IgnoreStopAll = opts.IgnoreStopAll == true,
                     HideFromKeybindList = opts.HideFromKeybindList == true,
@@ -8193,112 +8771,160 @@ function GlassUI:CreateWindow(options)
             end
 
             --------------------------------------------------------------------
-            -- Component 13: Live Activity Console / Log Viewer (:AddLogViewer)
+            -- Component 13: Modern Live Activity Console (:AddLogViewer)
+            --   • Actions promoted into Section Header + Pulsing Green Live Dot
+            --   • Aligned monospace timestamps + fixed-width tinted level badges
+            --   • RichText key-value highlights, hover + click-to-copy per line
+            --   • Colored filter dots + alert counters, anti-spam dedup (×N)
+            --   • Smart auto-scroll pause + floating "↓ New logs" pill + Ring Buffer
             --------------------------------------------------------------------
             local function buildLogViewerInto(parentContainer, lvOpts, orderIndex)
                 lvOpts = lvOpts or {}
-                local lvTitle = lvOpts.Title
-                local lvHeight = lvOpts.Height or 148
-                local maxLines = math.clamp(lvOpts.MaxLines or 120, 10, 500)
+                local lvHeight = lvOpts.Height or 154
+                local maxLines = math.clamp(lvOpts.MaxLines or 160, 20, 200)
                 local showTime = lvOpts.ShowTimestamps ~= false
-                local autoScroll = lvOpts.AutoScroll ~= false
+                local autoScrollEnabled = lvOpts.AutoScroll ~= false
                 local filterable = lvOpts.Filterable ~= false
 
-                local levelHex = {
-                    INFO    = "#38BDF8",
-                    DROP    = "#34D399",
-                    SUCCESS = "#34D399",
-                    OK      = "#34D399",
-                    WARN    = "#FBBF24",
-                    WARNING = "#FBBF24",
-                    ERR     = "#F87171",
-                    ERROR   = "#F87171",
-                    SYSTEM  = "#A78BFA",
+                local levelMeta = {
+                    INFO    = { Tag = "INFO", Hex = "#38BDF8", Color = Color3.fromRGB(56, 189, 248) },
+                    DROP    = { Tag = "DROP", Hex = "#34D399", Color = Color3.fromRGB(52, 211, 153) },
+                    SUCCESS = { Tag = "OK",   Hex = "#34D399", Color = Color3.fromRGB(52, 211, 153) },
+                    OK      = { Tag = "OK",   Hex = "#34D399", Color = Color3.fromRGB(52, 211, 153) },
+                    WARN    = { Tag = "WARN", Hex = "#FBBF24", Color = Color3.fromRGB(251, 191, 36) },
+                    WARNING = { Tag = "WARN", Hex = "#FBBF24", Color = Color3.fromRGB(251, 191, 36) },
+                    ERR     = { Tag = "ERR",  Hex = "#F87171", Color = Color3.fromRGB(248, 113, 113) },
+                    ERROR   = { Tag = "ERR",  Hex = "#F87171", Color = Color3.fromRGB(248, 113, 113) },
+                    SYSTEM  = { Tag = "SYS",  Hex = "#A78BFA", Color = Color3.fromRGB(167, 139, 250) },
                 }
 
                 local function escapeRich(s)
                     return tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
                 end
 
+                local function formatHighlightedMsg(rawText, normLvl)
+                    local s = escapeRich(rawText)
+                    -- Highlight (+250 XP) / (+120 coins) in soft emerald
+                    s = s:gsub("(%b())", function(par)
+                        if par:find("%+") then
+                            return '<font color="#34D399"><b>' .. par .. '</b></font>'
+                        end
+                        return par
+                    end)
+                    -- Highlight percentages (e.g. 78%) in warm amber
+                    s = s:gsub("(%d+%%)", '<font color="#FBBF24"><b>%1</b></font>')
+                    -- Highlight #numbers (e.g. #12) in soft sky blue
+                    s = s:gsub("(#%d+)", '<font color="#7DD3FC">%1</font>')
+                    -- On DROP logs, gently highlight named item right after Obtained/Dropped/Hatched
+                    if normLvl == "DROP" then
+                        s = s:gsub("^(Obtained )([^<%(]+)", '%1<font color="#6EE7B7"><b>%2</b></font>')
+                        s = s:gsub("^(Dropped )([^<%(]+)", '%1<font color="#6EE7B7"><b>%2</b></font>')
+                        s = s:gsub("^(Hatched )([^<%(]+)", '%1<font color="#6EE7B7"><b>%2</b></font>')
+                    end
+                    return s
+                end
+
+                -- Activate pulsing green Live dot in the Section Header row
+                SectionLiveDot.Visible = true
+                task.spawn(function()
+                    local dim = false
+                    while not Window.Destroyed and SectionLiveDot and SectionLiveDot.Parent do
+                        dim = not dim
+                        tween(SectionLiveDot, 0.9, { BackgroundTransparency = dim and 0.58 or 0 })
+                        task.wait(0.95)
+                    end
+                end)
+
+                -- Clean recessed dark console surface (NO heavy box-in-a-box outer border, NO protruding corners!)
                 local shell = create("Frame", {
                     Name = "LogViewer",
                     LayoutOrder = orderIndex,
                     Size = UDim2.new(1, 0, 0, lvHeight),
-                    BackgroundColor3 = Color3.fromRGB(10, 15, 26),
-                    BackgroundTransparency = 0.30,
+                    BackgroundColor3 = Color3.fromRGB(8, 12, 22),
+                    BackgroundTransparency = 0.44,
                     ClipsDescendants = true,
                     ZIndex = 5,
                     Parent = parentContainer,
                 })
-                addCorner(shell, 10)
-                addGlassRim(shell, 0.72, 0.85, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
-
-                -- Compact Header Bar (Filters + Copy + Clear)
-                local head = create("Frame", {
-                    Size = UDim2.new(1, 0, 0, 28),
-                    BackgroundColor3 = Color3.fromRGB(14, 21, 35),
-                    BackgroundTransparency = 0.45,
-                    BorderSizePixel = 0,
-                    ZIndex = 6,
-                    Parent = shell,
-                })
-                create("Frame", {
-                    Position = UDim2.new(0, 0, 1, -1),
-                    Size = UDim2.new(1, 0, 0, 1),
-                    BackgroundColor3 = Theme.Border,
-                    BackgroundTransparency = 0.88,
-                    BorderSizePixel = 0,
-                    ZIndex = 7,
-                    Parent = head,
-                })
+                addCorner(shell, 9)
 
                 local activeFilter = "ALL"
                 local filterBtns = {}
+                local levelCounts = { INFO = 0, DROP = 0, WARN = 0, ERR = 0 }
+                local entries = {} -- { Row, TimeLbl, BadgeLbl, MsgLbl, CountPill, CountLbl, Count, Level, RawMsg, Plain }
+                local EmptyStateLbl = nil
+                local scrollPaused = not autoScrollEnabled
+                local userScrolledUp = false
+                local pendingUnseen = 0
 
-                local leftBar = create("Frame", {
-                    Position = UDim2.fromOffset(8, 0),
-                    Size = UDim2.new(1, -66, 1, 0),
-                    BackgroundTransparency = 1,
-                    ZIndex = 7,
-                    Parent = head,
-                })
-                create("UIListLayout", {
-                    FillDirection = Enum.FillDirection.Horizontal,
-                    VerticalAlignment = Enum.VerticalAlignment.Center,
-                    SortOrder = Enum.SortOrder.LayoutOrder,
-                    Padding = UDim.new(0, 4),
-                    Parent = leftBar,
-                })
-
-                local entries = {} -- { Label, Level, PlainText }
-
-                local function applyLogFilter()
-                    for _, e in ipairs(entries) do
-                        e.Label.Visible = (activeFilter == "ALL") or (e.Level == activeFilter)
-                    end
-                end
-
+                -- Transparent Filter Bar at top of recessed area + thin hairline divider
+                local filterBarH = filterable and 26 or 0
+                local filterBar
                 if filterable then
+                    filterBar = create("Frame", {
+                        Size = UDim2.new(1, 0, 0, filterBarH),
+                        BackgroundTransparency = 1,
+                        BorderSizePixel = 0,
+                        ZIndex = 6,
+                        Parent = shell,
+                    })
+                    create("Frame", {
+                        Position = UDim2.new(0, 8, 1, -1),
+                        Size = UDim2.new(1, -16, 0, 1),
+                        BackgroundColor3 = Theme.Border,
+                        BackgroundTransparency = 0.90,
+                        BorderSizePixel = 0,
+                        ZIndex = 7,
+                        Parent = filterBar,
+                    })
+
+                    local leftBar = create("Frame", {
+                        Position = UDim2.fromOffset(6, 0),
+                        Size = UDim2.new(1, -12, 1, 0),
+                        BackgroundTransparency = 1,
+                        ZIndex = 7,
+                        Parent = filterBar,
+                    })
+                    create("UIListLayout", {
+                        FillDirection = Enum.FillDirection.Horizontal,
+                        VerticalAlignment = Enum.VerticalAlignment.Center,
+                        SortOrder = Enum.SortOrder.LayoutOrder,
+                        Padding = UDim.new(0, 4),
+                        Parent = leftBar,
+                    })
+
                     local tabs = {
-                        { Key = "ALL",  Text = "All",  Col = Theme.AccentBright },
+                        { Key = "ALL",  Text = "All",  Col = nil },
                         { Key = "INFO", Text = "Info", Col = Color3.fromRGB(56, 189, 248) },
                         { Key = "DROP", Text = "Drop", Col = Color3.fromRGB(52, 211, 153) },
                         { Key = "WARN", Text = "Warn", Col = Color3.fromRGB(251, 191, 36) },
                         { Key = "ERR",  Text = "Err",  Col = Color3.fromRGB(248, 113, 113) },
                     }
+
                     local function syncFilterPills()
                         for _, fb in ipairs(filterBtns) do
                             local act = (fb.Key == activeFilter)
-                            tween(fb.Btn, 0.12, { BackgroundTransparency = act and 0.84 or 1 })
+                            tween(fb.Btn, 0.12, { BackgroundTransparency = act and 0.85 or 1 })
                             fb.Lbl.TextColor3 = act and Color3.fromRGB(255, 255, 255) or Theme.TextMuted
                         end
                     end
+
+                    local function applyLogFilter()
+                        local visibleAny = false
+                        for _, e in ipairs(entries) do
+                            local show = (activeFilter == "ALL") or (e.Level == activeFilter)
+                            e.Row.Visible = show
+                            if show then visibleAny = true end
+                        end
+                        if EmptyStateLbl then EmptyStateLbl.Visible = not visibleAny end
+                    end
+
                     for idx, t in ipairs(tabs) do
                         local b = create("TextButton", {
                             LayoutOrder = idx,
                             Size = UDim2.fromOffset(0, 19),
                             AutomaticSize = Enum.AutomaticSize.X,
-                            BackgroundColor3 = t.Col,
+                            BackgroundColor3 = t.Col or Theme.AccentBright,
                             BackgroundTransparency = 1,
                             AutoButtonColor = false,
                             Text = "",
@@ -8307,8 +8933,28 @@ function GlassUI:CreateWindow(options)
                         })
                         addCorner(b, 5)
                         addPadding(b, 0, 6, 0, 6)
+                        create("UIListLayout", {
+                            FillDirection = Enum.FillDirection.Horizontal,
+                            VerticalAlignment = Enum.VerticalAlignment.Center,
+                            SortOrder = Enum.SortOrder.LayoutOrder,
+                            Padding = UDim.new(0, 4),
+                            Parent = b,
+                        })
+                        if t.Col then
+                            local d = create("Frame", {
+                                LayoutOrder = 1,
+                                Size = UDim2.fromOffset(5, 5),
+                                BackgroundColor3 = t.Col,
+                                BorderSizePixel = 0,
+                                ZIndex = 8,
+                                Parent = b,
+                            })
+                            create("UIAspectRatioConstraint", { AspectRatio = 1, Parent = d })
+                            addCorner(d, 99)
+                        end
                         local l = create("TextLabel", {
-                            Size = UDim2.fromOffset(0, 19),
+                            LayoutOrder = 2,
+                            Size = UDim2.fromOffset(0, 18),
                             AutomaticSize = Enum.AutomaticSize.X,
                             BackgroundTransparency = 1,
                             FontFace = Theme.FontSemiBold,
@@ -8318,148 +8964,357 @@ function GlassUI:CreateWindow(options)
                             ZIndex = 8,
                             Parent = b,
                         })
-                        table.insert(filterBtns, { Key = t.Key, Btn = b, Lbl = l })
+                        local cLbl = create("TextLabel", {
+                            LayoutOrder = 3,
+                            Size = UDim2.fromOffset(0, 16),
+                            AutomaticSize = Enum.AutomaticSize.X,
+                            BackgroundTransparency = 1,
+                            FontFace = Theme.FontBold,
+                            Text = "",
+                            TextColor3 = t.Col or Theme.TextMuted,
+                            TextSize = 9,
+                            Visible = false,
+                            ZIndex = 8,
+                            Parent = b,
+                        })
+                        table.insert(filterBtns, { Key = t.Key, Btn = b, Lbl = l, CountLbl = cLbl })
                         connect(b.MouseButton1Click, function()
+                            playUiSound("click")
                             activeFilter = t.Key
                             syncFilterPills()
                             applyLogFilter()
                         end)
                     end
                     syncFilterPills()
-                else
-                    create("TextLabel", {
-                        Size = UDim2.new(1, 0, 1, 0),
-                        BackgroundTransparency = 1,
-                        FontFace = Theme.FontSemiBold,
-                        Text = tostring(lvTitle or "ACTIVITY LOGS"):upper(),
-                        TextColor3 = Theme.TextSection,
-                        TextSize = 10,
-                        TextXAlignment = Enum.TextXAlignment.Left,
-                        ZIndex = 7,
-                        Parent = leftBar,
-                    })
                 end
 
-                local rightActions = create("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, -6, 0.5, 0),
-                    Size = UDim2.fromOffset(50, 22),
-                    BackgroundTransparency = 1,
-                    ZIndex = 7,
-                    Parent = head,
-                })
-                create("UIListLayout", {
-                    FillDirection = Enum.FillDirection.Horizontal,
-                    HorizontalAlignment = Enum.HorizontalAlignment.Right,
-                    VerticalAlignment = Enum.VerticalAlignment.Center,
-                    Padding = UDim.new(0, 4),
-                    Parent = rightActions,
-                })
-
-                local function makeLogToolBtn(iconName, order, onClick)
-                    local b = create("TextButton", {
-                        LayoutOrder = order,
-                        Size = UDim2.fromOffset(22, 20),
-                        BackgroundColor3 = Theme.SurfaceBg,
-                        BackgroundTransparency = 0.94,
-                        AutoButtonColor = false,
-                        Text = "",
-                        ZIndex = 7,
-                        Parent = rightActions,
-                    })
-                    addCorner(b, 5)
-                    local ic, setIc = createIcon(iconName, 11, Theme.TextMuted, b, 8)
-                    ic.AnchorPoint = Vector2.new(0.5, 0.5)
-                    ic.Position = UDim2.fromScale(0.5, 0.5)
-                    connect(b.MouseEnter, function()
-                        tween(b, 0.10, { BackgroundTransparency = 0.85 })
-                        setIc(Color3.fromRGB(255, 255, 255), true)
-                    end)
-                    connect(b.MouseLeave, function()
-                        tween(b, 0.10, { BackgroundTransparency = 0.94 })
-                        setIc(Theme.TextMuted, true)
-                    end)
-                    connect(b.MouseButton1Click, onClick)
+                local function refreshFilterCounters()
+                    for _, fb in ipairs(filterBtns) do
+                        if fb.Key ~= "ALL" and fb.CountLbl then
+                            local cnt = levelCounts[fb.Key] or 0
+                            if cnt > 0 and (fb.Key == "WARN" or fb.Key == "ERR" or fb.Key == "DROP") then
+                                fb.CountLbl.Text = tostring(cnt)
+                                fb.CountLbl.Visible = true
+                            else
+                                fb.CountLbl.Visible = false
+                            end
+                        end
+                    end
                 end
 
                 local feed = create("ScrollingFrame", {
-                    Position = UDim2.fromOffset(0, 28),
-                    Size = UDim2.new(1, 0, 1, -28),
+                    Position = UDim2.fromOffset(0, filterBarH),
+                    Size = UDim2.new(1, 0, 1, -filterBarH),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
-                    ScrollBarThickness = 3,
+                    ScrollBarThickness = 2,
                     ScrollBarImageColor3 = Theme.Accent,
-                    ScrollBarImageTransparency = 0.35,
+                    ScrollBarImageTransparency = 0.40,
                     CanvasSize = UDim2.fromOffset(0, 0),
                     ClipsDescendants = true,
                     ZIndex = 6,
                     Parent = shell,
                 })
-                addPadding(feed, 6, 8, 8, 8)
+                addPadding(feed, 5, 6, 8, 6)
                 local feedLayout = create("UIListLayout", {
                     SortOrder = Enum.SortOrder.LayoutOrder,
-                    Padding = UDim.new(0, 3),
+                    Padding = UDim.new(0, 2),
                     Parent = feed,
                 })
 
-                local function syncFeedCanvas(scrollToEnd)
+                -- Clean Empty State ("No activity yet")
+                EmptyStateLbl = create("TextLabel", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.new(0.5, 0, 0.5, filterBarH * 0.5),
+                    Size = UDim2.new(1, -24, 0, 20),
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontMedium,
+                    Text = "No activity yet",
+                    TextColor3 = Color3.fromRGB(100, 116, 139),
+                    TextSize = 11,
+                    Visible = true,
+                    ZIndex = 7,
+                    Parent = shell,
+                })
+
+                -- Floating "↓ New logs" pill shown when auto-scroll is paused & new logs arrive
+                local NewLogsPill = create("TextButton", {
+                    AnchorPoint = Vector2.new(0.5, 1),
+                    Position = UDim2.new(0.5, 0, 1, -6),
+                    Size = UDim2.fromOffset(0, 21),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundColor3 = Theme.AccentDeep,
+                    BackgroundTransparency = 0.14,
+                    AutoButtonColor = false,
+                    Text = "",
+                    Visible = false,
+                    ZIndex = 9,
+                    Parent = shell,
+                })
+                addCorner(NewLogsPill, 99)
+                addStroke(NewLogsPill, Theme.AccentBright, 0.40, 1)
+                addPadding(NewLogsPill, 0, 9, 0, 9)
+                local newLogsLbl = create("TextLabel", {
+                    Size = UDim2.fromOffset(0, 21),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundTransparency = 1,
+                    FontFace = Theme.FontSemiBold,
+                    Text = "↓ New logs",
+                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    TextSize = 10,
+                    ZIndex = 10,
+                    Parent = NewLogsPill,
+                })
+
+                local pauseIcoRef, setPauseIcoColor
+                local function syncPauseVisual()
+                    if pauseIcoRef and pauseIcoRef.Parent then
+                        local paused = scrollPaused or userScrolledUp
+                        pauseIcoRef.Image = resolveIconAsset(paused and "play" or "pause")
+                        setPauseIcoColor(paused and Theme.Warning or Theme.TextMuted, true)
+                    end
+                end
+
+                local function scrollToBottom()
                     local h = feedLayout.AbsoluteContentSize.Y + 14
                     feed.CanvasSize = UDim2.fromOffset(0, h)
-                    if scrollToEnd and autoScroll then
-                        feed.CanvasPosition = Vector2.new(0, math.max(0, h - feed.AbsoluteSize.Y))
+                    feed.CanvasPosition = Vector2.new(0, math.max(0, h - feed.AbsoluteSize.Y))
+                    userScrolledUp = false
+                    pendingUnseen = 0
+                    NewLogsPill.Visible = false
+                    syncPauseVisual()
+                end
+
+                connect(NewLogsPill.MouseButton1Click, function()
+                    playUiSound("click")
+                    scrollPaused = false
+                    scrollToBottom()
+                end)
+
+                connect(feed:GetPropertyChangedSignal("CanvasPosition"), function()
+                    local maxY = math.max(0, feed.CanvasSize.Y.Offset - feed.AbsoluteSize.Y)
+                    if maxY > 12 then
+                        if feed.CanvasPosition.Y < maxY - 18 then
+                            userScrolledUp = true
+                        else
+                            userScrolledUp = false
+                            pendingUnseen = 0
+                            NewLogsPill.Visible = false
+                        end
+                        syncPauseVisual()
+                    end
+                end)
+
+                local function syncFeedCanvas(isNewEntry)
+                    local h = feedLayout.AbsoluteContentSize.Y + 14
+                    feed.CanvasSize = UDim2.fromOffset(0, h)
+                    if isNewEntry then
+                        if not scrollPaused and not userScrolledUp then
+                            feed.CanvasPosition = Vector2.new(0, math.max(0, h - feed.AbsoluteSize.Y))
+                        else
+                            pendingUnseen = pendingUnseen + 1
+                            newLogsLbl.Text = pendingUnseen > 1 and ("↓ " .. tostring(pendingUnseen) .. " new logs") or "↓ New logs"
+                            NewLogsPill.Visible = true
+                        end
                     end
                 end
                 connect(feedLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
                     syncFeedCanvas(false)
                 end)
 
+                -- Promote Pause / Copy (with 1.5s ✓) / Clear buttons right onto the Section Header row!
+                local function makeHeaderLogBtn(iconName, order, tipText, onClick)
+                    local b = create("TextButton", {
+                        LayoutOrder = order,
+                        Size = UDim2.fromOffset(20, 20),
+                        BackgroundColor3 = Theme.SurfaceBg,
+                        BackgroundTransparency = 1,
+                        AutoButtonColor = false,
+                        Text = "",
+                        ZIndex = 7,
+                        Parent = SectionHeaderActions,
+                    })
+                    addCorner(b, 5)
+                    local ic, setIc = createIcon(iconName, 11, Theme.TextMuted, b, 8)
+                    ic.AnchorPoint = Vector2.new(0.5, 0.5)
+                    ic.Position = UDim2.fromScale(0.5, 0.5)
+                    attachTooltip(b, tipText)
+                    connect(b.MouseEnter, function()
+                        tween(b, 0.10, { BackgroundTransparency = 0.88 })
+                        setIc(Color3.fromRGB(255, 255, 255), true)
+                    end)
+                    connect(b.MouseLeave, function()
+                        tween(b, 0.10, { BackgroundTransparency = 1 })
+                        setIc(Theme.TextMuted, true)
+                    end)
+                    connect(b.MouseButton1Click, function() onClick(ic, setIc) end)
+                    return b, ic, setIc
+                end
+
                 local LogHandle = {}
                 local lineCounter = 0
 
                 function LogHandle:Log(message, level, customColor)
+                    local rawMsg = tostring(message or "")
                     local rawLvl = tostring(level or "INFO"):upper()
                     local normLvl = rawLvl
                     if normLvl == "WARNING" then normLvl = "WARN"
                     elseif normLvl == "ERROR" then normLvl = "ERR"
                     elseif normLvl == "SUCCESS" or normLvl == "OK" then normLvl = "DROP" end
 
-                    local hex = levelHex[rawLvl] or levelHex[normLvl] or "#38BDF8"
-                    if typeof(customColor) == "Color3" then
-                        hex = colorToHex(customColor)
-                    elseif type(customColor) == "string" and customColor:sub(1, 1) == "#" then
-                        hex = customColor
+                    local meta = levelMeta[rawLvl] or levelMeta[normLvl] or levelMeta.INFO
+                    local badgeCol = typeof(customColor) == "Color3" and customColor or meta.Color
+                    local ts = os.date("%H:%M:%S")
+                    local plainLine = showTime and string.format("%s %s %s", ts, meta.Tag, rawMsg) or string.format("%s %s", meta.Tag, rawMsg)
+
+                    -- Anti-spam dedup: merge consecutive identical (Level, Message) into a ×N pill!
+                    local last = entries[#entries]
+                    if last and last.Level == normLvl and last.RawMsg == rawMsg then
+                        last.Count = last.Count + 1
+                        last.Plain = plainLine .. " (x" .. tostring(last.Count) .. ")"
+                        if last.TimeLbl then last.TimeLbl.Text = ts end
+                        last.CountLbl.Text = "×" .. tostring(last.Count)
+                        last.CountPill.Visible = true
+                        levelCounts[normLvl] = (levelCounts[normLvl] or 0) + 1
+                        refreshFilterCounters()
+                        task.defer(function() syncFeedCanvas(true) end)
+                        return
                     end
 
-                    local ts = showTime and os.date("%H:%M:%S") or nil
-                    local safeMsg = escapeRich(message)
-                    local richLine = ts
-                        and string.format('<font color="#64748B">[%s]</font> <font color="%s"><b>[%s]</b></font> <font color="#E2E8F0">%s</font>', ts, hex, rawLvl, safeMsg)
-                        or string.format('<font color="%s"><b>[%s]</b></font> <font color="#E2E8F0">%s</font>', hex, rawLvl, safeMsg)
-                    local plainLine = ts and string.format("[%s] [%s] %s", ts, rawLvl, tostring(message)) or string.format("[%s] %s", rawLvl, tostring(message))
+                    levelCounts[normLvl] = (levelCounts[normLvl] or 0) + 1
+                    refreshFilterCounters()
+                    EmptyStateLbl.Visible = false
 
                     lineCounter = lineCounter + 1
-                    local rowLbl = create("TextLabel", {
+                    local rowBtn = create("TextButton", {
                         LayoutOrder = lineCounter,
-                        Size = UDim2.new(1, -4, 0, 0),
+                        Size = UDim2.new(1, -2, 0, 0),
                         AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                         BackgroundTransparency = 1,
-                        FontFace = Theme.FontMedium,
-                        RichText = true,
-                        Text = richLine,
-                        TextColor3 = Theme.TextPrimary,
-                        TextSize = 11,
-                        TextWrapped = true,
-                        TextXAlignment = Enum.TextXAlignment.Left,
+                        AutoButtonColor = false,
+                        Text = "",
                         Visible = (activeFilter == "ALL") or (normLvl == activeFilter),
                         ZIndex = 7,
                         Parent = feed,
                     })
+                    addCorner(rowBtn, 5)
+                    addPadding(rowBtn, 3, 4, 3, 4)
 
-                    table.insert(entries, { Label = rowLbl, Level = normLvl, Plain = plainLine })
+                    local xCursor = 0
+                    local timeLbl = nil
+                    if showTime then
+                        timeLbl = create("TextLabel", {
+                            Position = UDim2.fromOffset(0, 1),
+                            Size = UDim2.fromOffset(48, 15),
+                            BackgroundTransparency = 1,
+                            FontFace = Theme.FontMono,
+                            Text = ts,
+                            TextColor3 = Color3.fromRGB(100, 116, 139),
+                            TextSize = 10,
+                            TextXAlignment = Enum.TextXAlignment.Left,
+                            ZIndex = 8,
+                            Parent = rowBtn,
+                        })
+                        xCursor = 52
+                    end
+
+                    -- Fixed-width 42px tinted level micro-badge (all messages align on the exact same vertical column!)
+                    local badgePill = create("Frame", {
+                        Position = UDim2.fromOffset(xCursor, 0),
+                        Size = UDim2.fromOffset(42, 16),
+                        BackgroundColor3 = badgeCol,
+                        BackgroundTransparency = 0.86,
+                        ZIndex = 8,
+                        Parent = rowBtn,
+                    })
+                    addCorner(badgePill, 4)
+                    create("TextLabel", {
+                        Size = UDim2.fromScale(1, 1),
+                        BackgroundTransparency = 1,
+                        FontFace = Theme.FontBold,
+                        Text = meta.Tag,
+                        TextColor3 = badgeCol,
+                        TextSize = 9,
+                        ZIndex = 9,
+                        Parent = badgePill,
+                    })
+
+                    local msgX = xCursor + 48
+                    local msgLbl = create("TextLabel", {
+                        Position = UDim2.fromOffset(msgX, 0),
+                        Size = UDim2.new(1, -(msgX + 30), 0, 0),
+                        AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundTransparency = 1,
+                        FontFace = Theme.FontMedium,
+                        RichText = true,
+                        Text = formatHighlightedMsg(rawMsg, normLvl),
+                        TextColor3 = Color3.fromRGB(226, 232, 240),
+                        TextSize = 11,
+                        TextWrapped = true,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        ZIndex = 8,
+                        Parent = rowBtn,
+                    })
+
+                    -- Anti-spam dedup count pill (×14) on far right
+                    local cntPill = create("Frame", {
+                        AnchorPoint = Vector2.new(1, 0),
+                        Position = UDim2.new(1, 0, 0, 0),
+                        Size = UDim2.fromOffset(0, 16),
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        BackgroundColor3 = badgeCol,
+                        BackgroundTransparency = 0.82,
+                        Visible = false,
+                        ZIndex = 8,
+                        Parent = rowBtn,
+                    })
+                    addCorner(cntPill, 99)
+                    addPadding(cntPill, 0, 5, 0, 5)
+                    local cntLbl = create("TextLabel", {
+                        Size = UDim2.fromOffset(0, 16),
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        BackgroundTransparency = 1,
+                        FontFace = Theme.FontBold,
+                        Text = "×2",
+                        TextColor3 = badgeCol,
+                        TextSize = 9,
+                        ZIndex = 9,
+                        Parent = cntPill,
+                    })
+
+                    local entryObj = {
+                        Row = rowBtn,
+                        TimeLbl = timeLbl,
+                        MsgLbl = msgLbl,
+                        CountPill = cntPill,
+                        CountLbl = cntLbl,
+                        Count = 1,
+                        Level = normLvl,
+                        RawMsg = rawMsg,
+                        Plain = plainLine,
+                    }
+
+                    -- Subtle hover veil + click copies this exact log line
+                    connect(rowBtn.MouseEnter, function() tween(rowBtn, 0.08, { BackgroundTransparency = 0.95 }) end)
+                    connect(rowBtn.MouseLeave, function() tween(rowBtn, 0.08, { BackgroundTransparency = 1 }) end)
+                    connect(rowBtn.MouseButton1Click, function()
+                        playUiSound("click")
+                        copyToClipboard(entryObj.Plain)
+                        Window:Notify({ Text = "Log line copied", Type = "info", Duration = 1.6 })
+                    end)
+
+                    table.insert(entries, entryObj)
+
+                    -- Ring buffer cap (prevents FPS drop on long AFK farm sessions)
                     while #entries > maxLines do
                         local old = table.remove(entries, 1)
-                        if old and old.Label and old.Label.Parent then old.Label:Destroy() end
+                        if old then
+                            levelCounts[old.Level] = math.max(0, (levelCounts[old.Level] or 0) - old.Count)
+                            if old.Row and old.Row.Parent then old.Row:Destroy() end
+                        end
                     end
+                    refreshFilterCounters()
                     task.defer(function() syncFeedCanvas(true) end)
                 end
 
@@ -8472,16 +9327,21 @@ function GlassUI:CreateWindow(options)
 
                 function LogHandle:Clear()
                     for _, e in ipairs(entries) do
-                        if e.Label and e.Label.Parent then e.Label:Destroy() end
+                        if e.Row and e.Row.Parent then e.Row:Destroy() end
                     end
                     entries = {}
+                    levelCounts = { INFO = 0, DROP = 0, WARN = 0, ERR = 0 }
+                    pendingUnseen = 0
+                    NewLogsPill.Visible = false
+                    EmptyStateLbl.Visible = true
+                    refreshFilterCounters()
                     syncFeedCanvas(false)
                 end
 
                 function LogHandle:GetText()
                     local out = {}
                     for _, e in ipairs(entries) do
-                        if e.Label.Visible then table.insert(out, e.Plain) end
+                        if e.Row.Visible then table.insert(out, e.Plain) end
                     end
                     return table.concat(out, "\n")
                 end
@@ -8492,8 +9352,33 @@ function GlassUI:CreateWindow(options)
                     Window:Notify({ Text = #entries > 0 and ("Copied " .. tostring(#entries) .. " log lines") or "No logs to copy", Type = "info", Duration = 2 })
                 end
 
-                makeLogToolBtn("copy", 1, function() LogHandle:Copy() end)
-                makeLogToolBtn("trash-2", 2, function()
+                -- Top-Right Section Header Controls: Pause/Resume Auto-scroll, Copy (1.5s ✓), Clear
+                local _, pIco, setPIco = makeHeaderLogBtn(scrollPaused and "play" or "pause", 1, "Pause / resume auto-scroll", function()
+                    playUiSound("click")
+                    scrollPaused = not scrollPaused
+                    if not scrollPaused then
+                        scrollToBottom()
+                    else
+                        syncPauseVisual()
+                    end
+                end)
+                pauseIcoRef, setPauseIcoColor = pIco, setPIco
+
+                makeHeaderLogBtn("copy", 2, "Copy visible logs", function(ic, setIc)
+                    playUiSound("click")
+                    LogHandle:Copy()
+                    ic.Image = resolveIconAsset("check")
+                    setIc(Theme.Success, true)
+                    task.delay(1.5, function()
+                        if ic and ic.Parent then
+                            ic.Image = resolveIconAsset("copy")
+                            setIc(Theme.TextMuted, true)
+                        end
+                    end)
+                end)
+
+                makeHeaderLogBtn("trash-2", 3, "Clear logs", function()
+                    playUiSound("click")
                     LogHandle:Clear()
                     Window:Notify({ Text = "Console cleared", Type = "info", Duration = 1.6 })
                 end)
@@ -8686,14 +9571,20 @@ function GlassUI:CreateWindow(options)
                 Name = "ShowcaseBanner",
                 Position = UDim2.fromOffset(0, 0),
                 Size = UDim2.new(1, 0, 0, bannerH),
-                BackgroundColor3 = Color3.fromRGB(13, 20, 34),
+                BackgroundColor3 = Theme.CardBg,
                 BackgroundTransparency = 0.28,
                 ClipsDescendants = true,
                 ZIndex = 4,
                 Parent = Root,
             })
             addCorner(BannerCard, 13)
-            addGlassRim(BannerCard, 0.64, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+            local _, bannerRimGrad = addGlassRim(BannerCard, 0.64, 0.84, Theme.WindowBorderTop, Theme.WindowBorderBottom, 1)
+            bindAccent(function(t)
+                if BannerCard and BannerCard.Parent then BannerCard.BackgroundColor3 = t.CardBg end
+                if bannerRimGrad and bannerRimGrad.Parent then
+                    bannerRimGrad.Color = ColorSequence.new(t.WindowBorderTop, t.WindowBorderBottom)
+                end
+            end)
 
             local BannerSpec = create("Frame", {
                 Size = UDim2.new(1, -24, 0, 1),
@@ -8725,6 +9616,7 @@ function GlassUI:CreateWindow(options)
                 ZIndex = 5,
                 Parent = BannerCard,
             })
+            addCorner(StageArea, 13)
 
             local StageGlow = create("ImageLabel", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
